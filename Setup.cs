@@ -2,6 +2,7 @@ using System;
 using System.Diagnostics;
 using System.IO;
 using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Threading;
 using System.Windows;
 using System.Windows.Controls;
@@ -527,24 +528,40 @@ namespace PCBoosterSetup
             catch { }
             int sizeKb = Math.Max(350, (int)(totalBytes / 1024));
 
-            using (RegistryKey rk = Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\Windows\CurrentVersion\Uninstall\Framex"))
+            WriteUninstallKey(Registry.CurrentUser, installDir, exePath, icoPath, uninstPath, sizeKb);
+            try { WriteUninstallKey(Registry.LocalMachine, installDir, exePath, icoPath, uninstPath, sizeKb); } catch { }
+            NotifyShellRefresh();
+        }
+
+        private static void WriteUninstallKey(RegistryKey rootHive, string installDir, string exePath, string icoPath, string uninstPath, int sizeKb)
+        {
+            using (RegistryKey rk = rootHive.CreateSubKey(@"Software\Microsoft\Windows\CurrentVersion\Uninstall\Framex"))
             {
                 if (rk != null)
                 {
                     rk.SetValue("DisplayName", "Framex", RegistryValueKind.String);
                     rk.SetValue("DisplayVersion", "2.0.0", RegistryValueKind.String);
                     rk.SetValue("Publisher", "Framex Studio", RegistryValueKind.String);
-                    rk.SetValue("DisplayIcon", File.Exists(icoPath) ? icoPath : exePath, RegistryValueKind.String);
+                    rk.SetValue("DisplayIcon", File.Exists(exePath) ? (exePath + ",0") : icoPath, RegistryValueKind.String);
                     rk.SetValue("InstallLocation", installDir, RegistryValueKind.String);
                     rk.SetValue("InstallDate", DateTime.Now.ToString("yyyyMMdd"), RegistryValueKind.String);
                     rk.SetValue("EstimatedSize", sizeKb, RegistryValueKind.DWord);
                     rk.SetValue("UninstallString", "\"" + uninstPath + "\" --uninstall", RegistryValueKind.String);
                     rk.SetValue("QuietUninstallString", "\"" + uninstPath + "\" --uninstall --silent", RegistryValueKind.String);
+                    rk.SetValue("SystemComponent", 0, RegistryValueKind.DWord);
                     rk.SetValue("NoModify", 1, RegistryValueKind.DWord);
                     rk.SetValue("NoRepair", 1, RegistryValueKind.DWord);
-                    rk.SetValue("URLInfoAbout", "https://github.com/jhonxtan/Framex", RegistryValueKind.String);
+                    rk.SetValue("URLInfoAbout", "https://github.com/jhonxtan/FRAMEX", RegistryValueKind.String);
                 }
             }
+        }
+
+        [DllImport("shell32.dll")]
+        private static extern void SHChangeNotify(int wEventId, uint uFlags, IntPtr dwItem1, IntPtr dwItem2);
+
+        private static void NotifyShellRefresh()
+        {
+            try { SHChangeNotify(0x08000000, 0x0000, IntPtr.Zero, IntPtr.Zero); } catch { }
         }
 
         public static bool PerformUninstall(string installDir, string exePath, string uninstPath)
@@ -587,6 +604,19 @@ namespace PCBoosterSetup
                 }
             }
             catch { }
+            try
+            {
+                using (RegistryKey unLm = Registry.LocalMachine.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Uninstall", true))
+                {
+                    if (unLm != null)
+                    {
+                        unLm.DeleteSubKeyTree("Framex", false);
+                        unLm.DeleteSubKeyTree("PCBoosterPro", false);
+                    }
+                }
+            }
+            catch { }
+            NotifyShellRefresh();
 
             // Protect developer repo if .git exists; otherwise schedule full folder cleanup
             bool hasGitRepo = Directory.Exists(System.IO.Path.Combine(installDir, ".git"));

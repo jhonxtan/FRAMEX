@@ -1760,6 +1760,39 @@ namespace GameBoosterPro
                    GetRegDwordEquals(Registry.LocalMachine, @"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile\Tasks\Games", "GPU Priority", 8);
         }
 
+        public static bool IsAnimationsDisabled()
+        {
+            try
+            {
+                using (RegistryKey rk = Registry.CurrentUser.OpenSubKey(@"Control Panel\Desktop\WindowMetrics", false))
+                {
+                    if (rk != null && Convert.ToString(rk.GetValue("MinAnimate")) == "0") return true;
+                }
+            }
+            catch { }
+            return GetRegDwordEquals(Registry.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Explorer\VisualEffects", "VisualFXSetting", 2);
+        }
+
+        public static bool IsWidgetsDisabled()
+        {
+            return GetRegDwordEquals(Registry.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", "TaskbarDa", 0);
+        }
+
+        public static bool IsServiceDisabled(string serviceName)
+        {
+            return GetRegDwordEquals(Registry.LocalMachine, @"SYSTEM\CurrentControlSet\Services\" + serviceName, "Start", 4);
+        }
+
+        public static bool IsForegroundPriorityOptimized()
+        {
+            return GetRegDwordEquals(Registry.LocalMachine, @"SYSTEM\CurrentControlSet\Control\PriorityControl", "Win32PrioritySeparation", 0x26);
+        }
+
+        public static bool IsHibernationDisabled()
+        {
+            return GetRegDwordEquals(Registry.LocalMachine, @"SYSTEM\CurrentControlSet\Control\Power", "HibernateEnabled", 0);
+        }
+
         public static bool ApplyWinTweak(string id, bool enable)
         {
             switch (id)
@@ -1823,6 +1856,58 @@ namespace GameBoosterPro
                 case "mpo":
                     if (!IsAdministrator()) return false;
                     return SetMpoDisabled(enable);
+
+                case "animations":
+                    SetRegString(Registry.CurrentUser, @"Control Panel\Desktop\WindowMetrics", "MinAnimate", enable ? "0" : "1");
+                    SetRegDword(Registry.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Explorer\VisualEffects", "VisualFXSetting", enable ? 2 : 0);
+                    SetRegDword(Registry.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", "TaskbarAnimations", enable ? 0 : 1);
+                    return true;
+
+                case "widgets":
+                    SetRegDword(Registry.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", "TaskbarDa", enable ? 0 : 1);
+                    SetRegDword(Registry.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Feeds", "ShellFeedsTaskbarViewMode", enable ? 2 : 0);
+                    if (IsAdministrator())
+                    {
+                        SetRegDword(Registry.LocalMachine, @"SOFTWARE\Policies\Microsoft\Edge", "StartupBoostEnabled", enable ? 0 : 1);
+                        SetRegDword(Registry.LocalMachine, @"SOFTWARE\Policies\Microsoft\Edge", "BackgroundModeEnabled", enable ? 0 : 1);
+                    }
+                    return true;
+
+                case "sysmain":
+                    if (!IsAdministrator()) return false;
+                    if (enable)
+                    {
+                        RunCommandSilent("sc", "stop SysMain", 3000);
+                        return RunCommandSilent("sc", "config SysMain start= disabled", 3000);
+                    }
+                    else
+                    {
+                        bool ok = RunCommandSilent("sc", "config SysMain start= auto", 3000);
+                        RunCommandSilent("sc", "start SysMain", 3000);
+                        return ok;
+                    }
+
+                case "wsearch":
+                    if (!IsAdministrator()) return false;
+                    if (enable)
+                    {
+                        RunCommandSilent("sc", "stop WSearch", 3000);
+                        return RunCommandSilent("sc", "config WSearch start= disabled", 3000);
+                    }
+                    else
+                    {
+                        bool ok = RunCommandSilent("sc", "config WSearch start= delayed-auto", 3000);
+                        RunCommandSilent("sc", "start WSearch", 3000);
+                        return ok;
+                    }
+
+                case "win32prio":
+                    if (!IsAdministrator()) return false;
+                    return SetRegDword(Registry.LocalMachine, @"SYSTEM\CurrentControlSet\Control\PriorityControl", "Win32PrioritySeparation", enable ? 0x26 : 0x02);
+
+                case "hibernation":
+                    if (!IsAdministrator()) return false;
+                    return RunCommandSilent("powercfg", enable ? "/h off" : "/h on", 4000);
             }
             return false;
         }

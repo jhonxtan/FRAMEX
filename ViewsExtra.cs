@@ -180,6 +180,11 @@ namespace GameBoosterPro
                 btnAdmin.Margin = new Thickness(0, 0, 8, 0);
                 headBtns.Children.Add(btnAdmin);
             }
+            Button btnLowEnd = CreateSecondarySwissButton("MODO PC FRACO", 32, delegate {
+                ApplyLowEndPcPreset();
+            }, true);
+            btnLowEnd.Margin = new Thickness(0, 0, 8, 0);
+
             Button btnRestoreWin = CreateSecondarySwissButton("RESTAURAR", 32, delegate {
                 ApplySelectedWinTweaks(false);
             }, false);
@@ -189,6 +194,7 @@ namespace GameBoosterPro
                 ApplySelectedWinTweaks(true);
             });
 
+            headBtns.Children.Add(btnLowEnd);
             headBtns.Children.Add(btnRestoreWin);
             headBtns.Children.Add(btnApplyWin);
             Grid.SetColumn(headBtns, 1);
@@ -226,6 +232,18 @@ namespace GameBoosterPro
             AddWinTweakRow(stack, "network", "M5 12.55a11 11 0 0 1 14.08 0 M1.42 9a16 16 0 0 1 21.16 0 M8.53 16.11a6 6 0 0 1 6.95 0 M12 20h.01", "Latência de Rede & DNS [Admin]", "Renova DNS, remove NetworkThrottlingIndex e P2P do Windows Update.", true);
             AddWinTweakRow(stack, "mmcss", "M4 4h16v16H4z M9 9h6v6H9z M9 1v3 M15 1v3 M9 20v3 M15 20v3 M20 9h3 M20 15h3 M1 9h3 M1 15h3", "Agendador MMCSS de Jogos [Admin]", "Define SystemResponsiveness=0 e GPU Priority=8 no kernel multimídia.", true);
             AddWinTweakRow(stack, "mpo", "M2 3h20v14H2z M8 21h8 M12 17v4", "Desativar MPO (Multi-Plane Overlay) [Admin]", "Recomendado para GPUs AMD e NVIDIA (elimina stutters em Alt+Tab e tela preta).", true);
+
+            // Low-End PC Section Header
+            StackPanel lowEndHead = CreateSectionHeader("M13 2L3 14h9l-1 8 10-12h-9l1-8z", "OTIMIZAÇÕES PARA PC FRACO (MENOS RAM, CPU & DISCO 100%)");
+            lowEndHead.Margin = new Thickness(2, 14, 0, 6);
+            stack.Children.Add(lowEndHead);
+
+            AddWinTweakRow(stack, "animations", "M12 2v4 M12 18v4 M4.93 4.93l2.83 2.83 M16.24 16.24l2.83 2.83 M2 12h4 M18 12h4", "Desativar Animações & Sombras de Janela", "Remove animações ao minimizar/abrir janelas e sombras — alivia CPU e vídeo integrado.", false);
+            AddWinTweakRow(stack, "widgets", "M3 3h7v7H3z M14 3h7v7h-7z M14 14h7v7h-7z M3 14h7v7H3z", "Desativar Widgets, Notícias & Edge Boost", "Evita carregamento constante do WebView2/Edge em segundo plano (economiza 200–500 MB RAM).", false);
+            AddWinTweakRow(stack, "sysmain", "M22 12H2 M5.45 5.11L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6", "Desativar SysMain / Superfetch [Admin]", "Elimina picos de Disco em 100% e travamentos em HDs mecânicos ou PCs com 4–8 GB RAM.", true);
+            AddWinTweakRow(stack, "wsearch", "M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16z M21 21l-4.35-4.35", "Desativar Indexação Windows Search [Admin]", "Interrompe a indexação contínua de arquivos que consome CPU e disco em segundo plano.", true);
+            AddWinTweakRow(stack, "win32prio", "M22 12h-4l-3 9L9 3l-3 9H2", "Prioridade para Janela Ativa (Win32Priority) [Admin]", "Otimiza o escalonador do Windows (0x26) para priorizar o jogo/app aberto em CPUs modestas.", true);
+            AddWinTweakRow(stack, "hibernation", "M18.36 6.64a9 9 0 1 1-12.73 0 M12 2v10", "Desativar Hibernação (Liberar 3–8 GB) [Admin]", "Remove o arquivo oculto hiberfil.sys do Disco C: e reduz escritas desnecessárias no disco.", true);
 
             scroller.Content = stack;
             Grid.SetRow(scroller, 1);
@@ -298,6 +316,12 @@ namespace GameBoosterPro
             SetTweakBadge("network", SystemEngine.GetRegDwordEquals(Registry.LocalMachine, @"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile", "NetworkThrottlingIndex", unchecked((int)0xffffffff)));
             SetTweakBadge("mmcss", SystemEngine.IsMmcssOptimized());
             SetTweakBadge("mpo", SystemEngine.IsMpoDisabled());
+            SetTweakBadge("animations", SystemEngine.IsAnimationsDisabled());
+            SetTweakBadge("widgets", SystemEngine.IsWidgetsDisabled());
+            SetTweakBadge("sysmain", SystemEngine.IsServiceDisabled("SysMain"));
+            SetTweakBadge("wsearch", SystemEngine.IsServiceDisabled("WSearch"));
+            SetTweakBadge("win32prio", SystemEngine.IsForegroundPriorityOptimized());
+            SetTweakBadge("hibernation", SystemEngine.IsHibernationDisabled());
 
             if (txtGameModeStatus != null) txtGameModeStatus.Text = SystemEngine.IsGameModeEnabled() ? "Ativo" : "Inativo";
             if (txtMmcssStatus != null) txtMmcssStatus.Text = SystemEngine.IsMmcssOptimized() ? "Otimizado" : (SystemEngine.IsAdministrator() ? "Padrão" : "Requer Admin");
@@ -311,6 +335,29 @@ namespace GameBoosterPro
             TextBlock tb = winTweakBadges[id];
             tb.Text = active ? "■ OTIMIZADO" : "□ PADRÃO";
             tb.Foreground = active ? SwissPalette.BrushAccent : SwissPalette.BrushTextMuted;
+        }
+
+        private void ApplyLowEndPcPreset()
+        {
+            string[] lowEndIds = new string[] {
+                "gamemode", "gamedvr", "bgapps", "visuals", "animations",
+                "widgets", "telemetry", "mouse1to1", "network", "mmcss",
+                "sysmain", "wsearch", "win32prio", "hibernation"
+            };
+
+            int applied = 0;
+            int skippedAdmin = 0;
+            foreach (string id in lowEndIds)
+            {
+                if (winTweakChecks.ContainsKey(id)) winTweakChecks[id].IsChecked = true;
+                if (SystemEngine.ApplyWinTweak(id, true)) applied++;
+                else skippedAdmin++;
+            }
+            SystemEngine.ActivateBestPowerPlan();
+            RefreshWinOptimizerStatus();
+
+            string extra = skippedAdmin > 0 ? string.Format(" ({0} exigem Modo Admin)", skippedAdmin) : "";
+            ShowToast("Modo PC Fraco Ativado", string.Format("{0} otimizações leves aplicadas{1}.", applied, extra), true);
         }
 
         private void ApplySelectedWinTweaks(bool enable)

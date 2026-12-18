@@ -14,9 +14,9 @@ namespace GameBoosterPro
 {
     public partial class MainWindow : Window
     {
-        // View 1: Windows Optimizer elements
-        private Dictionary<string, CheckBox> winTweakChecks = new Dictionary<string, CheckBox>();
-        private Dictionary<string, TextBlock> winTweakBadges = new Dictionary<string, TextBlock>();
+        // View 1: Windows Optimizer elements (3-State Switch: 0=OFF, 1=PADRÃO, 2=OTIMIZADO)
+        private Dictionary<string, Border[]> winTweakSwitches = new Dictionary<string, Border[]>();
+        private Dictionary<string, int> winTweakModes = new Dictionary<string, int>();
 
         // View 2: Game Optimizer, FPS Pro Presets & CS2 Pro Sub-tabs
         private StackPanel panelDetectedGames;
@@ -185,13 +185,13 @@ namespace GameBoosterPro
             }, true);
             btnLowEnd.Margin = new Thickness(0, 0, 8, 0);
 
-            Button btnRestoreWin = CreateSecondarySwissButton("RESTAURAR", 32, delegate {
-                ApplySelectedWinTweaks(false);
+            Button btnRestoreWin = CreateSecondarySwissButton("RESTAURAR PADRÃO", 32, delegate {
+                ApplyAllWinTweaksMode(1);
             }, false);
             btnRestoreWin.Margin = new Thickness(0, 0, 8, 0);
 
-            Button btnApplyWin = CreatePrimarySwissButton("APLICAR SELECIONADOS", 32, delegate {
-                ApplySelectedWinTweaks(true);
+            Button btnApplyWin = CreatePrimarySwissButton("OTIMIZAR TODOS", 32, delegate {
+                ApplyAllWinTweaksMode(2);
             });
 
             headBtns.Children.Add(btnLowEnd);
@@ -256,6 +256,9 @@ namespace GameBoosterPro
 
         private void AddWinTweakRow(StackPanel parent, string id, string iconPath, string title, string desc, bool adminOnly)
         {
+            string tweakId = id;
+            bool requiresAdmin = adminOnly;
+
             Border card = CreateModernCard(false);
             card.Padding = new Thickness(15, 11, 15, 11);
             card.Margin = new Thickness(0, 3, 0, 5);
@@ -263,78 +266,138 @@ namespace GameBoosterPro
             Grid g = new Grid();
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(110) });
-            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(46) });
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
             Border icoBadge = CreateLucideIconBadge(iconPath, false);
             Grid.SetColumn(icoBadge, 0);
             g.Children.Add(icoBadge);
 
-            StackPanel sp = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+            StackPanel sp = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 14, 0) };
             sp.Children.Add(new TextBlock { Text = title, FontSize = 12.5, FontWeight = FontWeights.SemiBold, Foreground = SwissPalette.BrushTextPrimary });
             sp.Children.Add(new TextBlock { Text = desc, FontSize = 10.5, Foreground = SwissPalette.BrushTextSecondary, Margin = new Thickness(0, 2, 0, 0), TextWrapping = TextWrapping.Wrap });
             Grid.SetColumn(sp, 1);
             g.Children.Add(sp);
 
-            TextBlock badge = new TextBlock
+            // 3-State Segmented Switch: OFF | PADRÃO | OTIMIZADO
+            Border swOuter = new Border
             {
-                Text = "Padrão",
-                FontFamily = SwissPalette.FontMono,
-                FontSize = 10,
-                FontWeight = FontWeights.Bold,
-                HorizontalAlignment = HorizontalAlignment.Right,
-                VerticalAlignment = VerticalAlignment.Center,
-                Margin = new Thickness(0, 0, 12, 0)
-            };
-            Grid.SetColumn(badge, 2);
-            g.Children.Add(badge);
-
-            CheckBox cb = new CheckBox
-            {
-                IsChecked = (!adminOnly || SystemEngine.IsAdministrator()),
+                Background = SwissPalette.BrushPrimaryBg,
+                BorderBrush = SwissPalette.BrushBorderHairline,
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(2),
+                Padding = new Thickness(2),
                 VerticalAlignment = VerticalAlignment.Center,
                 HorizontalAlignment = HorizontalAlignment.Right
             };
-            Grid.SetColumn(cb, 3);
-            g.Children.Add(cb);
+            StackPanel swRow = new StackPanel { Orientation = Orientation.Horizontal };
+            string[] labels = new string[] { "OFF", "PADRÃO", "OTIMIZADO" };
+            Border[] segs = new Border[3];
+
+            for (int m = 0; m < 3; m++)
+            {
+                int targetMode = m;
+                Border seg = new Border
+                {
+                    CornerRadius = new CornerRadius(1),
+                    Padding = new Thickness(9, 5, 9, 5),
+                    Cursor = Cursors.Hand,
+                    Background = Brushes.Transparent
+                };
+                seg.Child = new TextBlock
+                {
+                    Text = labels[m],
+                    FontFamily = SwissPalette.FontMono,
+                    FontSize = 9.5,
+                    FontWeight = FontWeights.Bold,
+                    Foreground = SwissPalette.BrushTextMuted
+                };
+                seg.MouseLeftButtonDown += delegate(object s, MouseButtonEventArgs e) {
+                    e.Handled = true;
+                    if (requiresAdmin && !SystemEngine.IsAdministrator())
+                    {
+                        ShowToast("Requer Modo Admin", "Clique em 'MODO ADMIN' no topo para alterar '" + title + "'.", false);
+                        return;
+                    }
+                    bool ok = SystemEngine.ApplyWinTweakMode(tweakId, targetMode);
+                    if (ok)
+                    {
+                        winTweakModes[tweakId] = targetMode;
+                        UpdateWin3StateVisual(tweakId, targetMode);
+                        if (txtGameModeStatus != null) txtGameModeStatus.Text = SystemEngine.IsGameModeEnabled() ? "Ativo" : "Inativo";
+                        if (txtMmcssStatus != null) txtMmcssStatus.Text = SystemEngine.IsMmcssOptimized() ? "Otimizado" : (SystemEngine.IsAdministrator() ? "Padrão" : "Requer Admin");
+                        if (txtMouseStatus != null) txtMouseStatus.Text = SystemEngine.IsMouseAccelDisabled() ? "Precisão 1:1" : "Aceleração On";
+                        SyncHardwareControlStates();
+                        ShowToast(title, "Modo definido para: " + labels[targetMode], true);
+                    }
+                    else
+                    {
+                        ShowToast("Aviso", "Não foi possível alterar este ajuste (verifique permissões de Admin).", false);
+                    }
+                };
+                segs[m] = seg;
+                swRow.Children.Add(seg);
+            }
+            swOuter.Child = swRow;
+            Grid.SetColumn(swOuter, 2);
+            g.Children.Add(swOuter);
 
             card.Child = g;
             parent.Children.Add(card);
 
-            winTweakChecks[id] = cb;
-            winTweakBadges[id] = badge;
+            winTweakSwitches[tweakId] = segs;
+            winTweakModes[tweakId] = 1;
+        }
+
+        private void UpdateWin3StateVisual(string id, int mode)
+        {
+            if (!winTweakSwitches.ContainsKey(id)) return;
+            Border[] segs = winTweakSwitches[id];
+            for (int i = 0; i < 3; i++)
+            {
+                TextBlock tb = (TextBlock)segs[i].Child;
+                if (i == mode)
+                {
+                    if (mode == 2) // OTIMIZADO
+                    {
+                        segs[i].Background = SwissPalette.BrushAccent;
+                        tb.Foreground = SwissPalette.BrushPrimaryBg;
+                    }
+                    else if (mode == 0) // OFF
+                    {
+                        segs[i].Background = new SolidColorBrush(Color.FromArgb(46, 239, 68, 68));
+                        tb.Foreground = new SolidColorBrush(Color.FromRgb(239, 68, 68));
+                    }
+                    else // PADRÃO
+                    {
+                        segs[i].Background = SwissPalette.BrushSurfaceHover;
+                        tb.Foreground = SwissPalette.BrushTextPrimary;
+                    }
+                }
+                else
+                {
+                    segs[i].Background = Brushes.Transparent;
+                    tb.Foreground = SwissPalette.BrushTextMuted;
+                }
+            }
         }
 
         private void RefreshWinOptimizerStatus()
         {
-            SetTweakBadge("gamemode", SystemEngine.IsGameModeEnabled());
-            SetTweakBadge("gamedvr", SystemEngine.IsGameDvrDisabled());
-            SetTweakBadge("bgapps", SystemEngine.IsBackgroundAppsDisabled());
-            SetTweakBadge("visuals", SystemEngine.IsTransparencyDisabled() || SystemEngine.IsMenuDelayFast());
-            SetTweakBadge("telemetry", SystemEngine.IsTelemetryReduced());
-            SetTweakBadge("mouse1to1", SystemEngine.IsMouseAccelDisabled());
-            SetTweakBadge("network", SystemEngine.GetRegDwordEquals(Registry.LocalMachine, @"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile", "NetworkThrottlingIndex", unchecked((int)0xffffffff)));
-            SetTweakBadge("mmcss", SystemEngine.IsMmcssOptimized());
-            SetTweakBadge("mpo", SystemEngine.IsMpoDisabled());
-            SetTweakBadge("animations", SystemEngine.IsAnimationsDisabled());
-            SetTweakBadge("widgets", SystemEngine.IsWidgetsDisabled());
-            SetTweakBadge("sysmain", SystemEngine.IsServiceDisabled("SysMain"));
-            SetTweakBadge("wsearch", SystemEngine.IsServiceDisabled("WSearch"));
-            SetTweakBadge("win32prio", SystemEngine.IsForegroundPriorityOptimized());
-            SetTweakBadge("hibernation", SystemEngine.IsHibernationDisabled());
+            List<string> keys = new List<string>(winTweakSwitches.Keys);
+            foreach (string id in keys)
+            {
+                int detected = SystemEngine.GetWinTweakMode(id);
+                // Preserve explicit OFF (0) selection when Windows default & OFF share the same registry state
+                if (detected == 1 && winTweakModes.ContainsKey(id) && winTweakModes[id] == 0)
+                    detected = 0;
+                winTweakModes[id] = detected;
+                UpdateWin3StateVisual(id, detected);
+            }
 
             if (txtGameModeStatus != null) txtGameModeStatus.Text = SystemEngine.IsGameModeEnabled() ? "Ativo" : "Inativo";
             if (txtMmcssStatus != null) txtMmcssStatus.Text = SystemEngine.IsMmcssOptimized() ? "Otimizado" : (SystemEngine.IsAdministrator() ? "Padrão" : "Requer Admin");
             if (txtMouseStatus != null) txtMouseStatus.Text = SystemEngine.IsMouseAccelDisabled() ? "Precisão 1:1" : "Aceleração On";
             SyncHardwareControlStates();
-        }
-
-        private void SetTweakBadge(string id, bool active)
-        {
-            if (!winTweakBadges.ContainsKey(id)) return;
-            TextBlock tb = winTweakBadges[id];
-            tb.Text = active ? "■ OTIMIZADO" : "□ PADRÃO";
-            tb.Foreground = active ? SwissPalette.BrushAccent : SwissPalette.BrushTextMuted;
         }
 
         private void ApplyLowEndPcPreset()
@@ -349,39 +412,43 @@ namespace GameBoosterPro
             int skippedAdmin = 0;
             foreach (string id in lowEndIds)
             {
-                if (winTweakChecks.ContainsKey(id)) winTweakChecks[id].IsChecked = true;
-                if (SystemEngine.ApplyWinTweak(id, true)) applied++;
+                if (SystemEngine.ApplyWinTweakMode(id, 2))
+                {
+                    winTweakModes[id] = 2;
+                    applied++;
+                }
                 else skippedAdmin++;
             }
             SystemEngine.ActivateBestPowerPlan();
             RefreshWinOptimizerStatus();
 
             string extra = skippedAdmin > 0 ? string.Format(" ({0} exigem Modo Admin)", skippedAdmin) : "";
-            ShowToast("Modo PC Fraco Ativado", string.Format("{0} otimizações leves aplicadas{1}.", applied, extra), true);
+            ShowToast("Modo PC Fraco Ativado", string.Format("{0} ajustes definidos para OTIMIZADO{1}.", applied, extra), true);
         }
 
-        private void ApplySelectedWinTweaks(bool enable)
+        private void ApplyAllWinTweaksMode(int mode)
         {
             int applied = 0;
             int skippedAdmin = 0;
-            foreach (KeyValuePair<string, CheckBox> kv in winTweakChecks)
+            List<string> keys = new List<string>(winTweakSwitches.Keys);
+            foreach (string id in keys)
             {
-                if (kv.Value.IsChecked == true)
+                if (SystemEngine.ApplyWinTweakMode(id, mode))
                 {
-                    bool ok = SystemEngine.ApplyWinTweak(kv.Key, enable);
-                    if (ok) applied++;
-                    else skippedAdmin++;
+                    winTweakModes[id] = mode;
+                    applied++;
                 }
+                else skippedAdmin++;
             }
             RefreshWinOptimizerStatus();
-            if (enable)
+            if (mode == 2)
             {
                 string extra = skippedAdmin > 0 ? string.Format(" ({0} exigem Modo Admin)", skippedAdmin) : "";
-                ShowToast("Windows Otimizado", string.Format("{0} ajustes aplicados{1}.", applied, extra), true);
+                ShowToast("Windows Otimizado", string.Format("{0} ajustes definidos para OTIMIZADO{1}.", applied, extra), true);
             }
             else
             {
-                ShowToast("Padrão Restaurado", string.Format("{0} ajustes retornaram ao padrão.", applied), true);
+                ShowToast("Padrão Restaurado", string.Format("{0} ajustes restaurados para PADRÃO.", applied), true);
             }
         }
 

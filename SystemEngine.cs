@@ -1912,6 +1912,52 @@ namespace GameBoosterPro
             return false;
         }
 
+        // 3-State Windows Tweak Mode: 0 = OFF, 1 = PADRÃO, 2 = OTIMIZADO
+        public static bool ApplyWinTweakMode(string id, int mode)
+        {
+            if (mode == 2) return ApplyWinTweak(id, true);
+            if (mode == 1)
+            {
+                if (id == "gamemode")
+                {
+                    // Windows 10/11 default: AutoGameMode enabled
+                    SetRegDword(Registry.CurrentUser, @"Software\Microsoft\GameBar", "AllowAutoGameMode", 1);
+                    return SetRegDword(Registry.CurrentUser, @"Software\Microsoft\GameBar", "AutoGameModeEnabled", 1);
+                }
+                return ApplyWinTweak(id, false);
+            }
+            // mode == 0 (OFF)
+            if (id == "gamemode")
+            {
+                SetRegDword(Registry.CurrentUser, @"Software\Microsoft\GameBar", "AllowAutoGameMode", 0);
+                return SetRegDword(Registry.CurrentUser, @"Software\Microsoft\GameBar", "AutoGameModeEnabled", 0);
+            }
+            return ApplyWinTweak(id, false);
+        }
+
+        public static int GetWinTweakMode(string id)
+        {
+            switch (id)
+            {
+                case "gamemode": return IsGameModeEnabled() ? 2 : 0;
+                case "gamedvr": return IsGameDvrDisabled() ? 2 : 1;
+                case "bgapps": return IsBackgroundAppsDisabled() ? 2 : 1;
+                case "visuals": return (IsTransparencyDisabled() || IsMenuDelayFast()) ? 2 : 1;
+                case "telemetry": return IsTelemetryReduced() ? 2 : 1;
+                case "mouse1to1": return IsMouseAccelDisabled() ? 2 : 1;
+                case "network": return GetRegDwordEquals(Registry.LocalMachine, @"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile", "NetworkThrottlingIndex", unchecked((int)0xffffffff)) ? 2 : 1;
+                case "mmcss": return IsMmcssOptimized() ? 2 : 1;
+                case "mpo": return IsMpoDisabled() ? 2 : 1;
+                case "animations": return IsAnimationsDisabled() ? 2 : 1;
+                case "widgets": return IsWidgetsDisabled() ? 2 : 1;
+                case "sysmain": return IsServiceDisabled("SysMain") ? 2 : 1;
+                case "wsearch": return IsServiceDisabled("WSearch") ? 2 : 1;
+                case "win32prio": return IsForegroundPriorityOptimized() ? 2 : 1;
+                case "hibernation": return IsHibernationDisabled() ? 2 : 1;
+            }
+            return 1;
+        }
+
         // ================= GAME OPTIMIZATION =================
         public static List<DetectedGameItem> DetectInstalledGames()
         {

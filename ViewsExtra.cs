@@ -2801,7 +2801,7 @@ namespace GameBoosterPro
             aboutCard.Padding = new Thickness(18);
             StackPanel abSp = new StackPanel();
             abSp.Children.Add(new TextBlock { Text = "FRAMEX v" + SystemEngine.CurrentAppVersion + " // NEON GRID EDITION", FontFamily = SwissPalette.FontMono, FontSize = 12.5, FontWeight = FontWeights.Bold, Foreground = SwissPalette.BrushAccent });
-            abSp.Children.Add(new TextBlock { Text = "Privilégio: " + (SystemEngine.IsAdministrator() ? "Administrador" : "Usuário Padrão") + "  •  Repositório: github.com/jhonxtan/PC-Booster-Pro", FontSize = 11, Foreground = SwissPalette.BrushTextPrimary, Margin = new Thickness(0, 4, 0, 6) });
+            abSp.Children.Add(new TextBlock { Text = "Privilégio: " + (SystemEngine.IsAdministrator() ? "Administrador" : "Usuário Padrão") + "  •  Repositório: github.com/jhonxtan/Framex", FontSize = 11, Foreground = SwissPalette.BrushTextPrimary, Margin = new Thickness(0, 4, 0, 6) });
             abSp.Children.Add(new TextBlock { Text = "Interface Dark-first Minimalism + Neon Grid (#000F0C • #00E599) com ícones Lucide e otimização real de Windows, jogos FPS, CS2, limpeza profunda e hardware.", FontSize = 11, Foreground = SwissPalette.BrushTextSecondary, TextWrapping = TextWrapping.Wrap });
 
             txtUpdateStatus = new TextBlock

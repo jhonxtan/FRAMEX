@@ -1301,8 +1301,8 @@ namespace GameBoosterPro
 
         // ================= APP UPDATE CHECKER (GITHUB RELEASES API) =================
         public const string CurrentAppVersion = "2.0.0";
-        public const string RepoReleasesUrl = "https://github.com/jhonxtan/PC-Booster-Pro/releases";
-        private const string RepoApiLatestRelease = "https://api.github.com/repos/jhonxtan/PC-Booster-Pro/releases/latest";
+        public const string RepoReleasesUrl = "https://github.com/jhonxtan/Framex/releases";
+        private const string RepoApiLatestRelease = "https://api.github.com/repos/jhonxtan/Framex/releases/latest";
 
         public static UpdateCheckResult CheckForAppUpdates()
         {

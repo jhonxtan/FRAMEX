@@ -11,7 +11,7 @@
 ![Compatibilidade](https://img.shields.io/badge/Hardware-AMD%20%7C%20Intel%20%7C%20NVIDIA-132C26?style=for-the-badge&labelColor=000F0C)
 ![Tecnologia](https://img.shields.io/badge/C%23%20%2F%20WPF-.NET%20Framework%204.x-132C26?style=for-the-badge&labelColor=000F0C)
 
-[**Baixar Instalador (Releases)**](https://github.com/jhonxtan/PC-Booster-Pro/releases/latest) • [**Funcionalidades**](#-funcionalidades) • [**Como Compilar**](#-como-instalar) • [**Changelog**](CHANGELOG.md)
+[**Baixar Instalador (Releases)**](https://github.com/jhonxtan/Framex/releases/latest) • [**Funcionalidades**](#-funcionalidades) • [**Como Compilar**](#-como-instalar) • [**Changelog**](CHANGELOG.md)
 
 </div>
 
@@ -69,15 +69,15 @@ O **Framex** é um aplicativo nativo para Windows (C# / WPF) sem dependências e
 ## Como Instalar
 
 ### Opção 1 — Instalador Oficial
-1. Baixe **`Framex_Setup.exe`** na aba [**Releases**](https://github.com/jhonxtan/PC-Booster-Pro/releases/latest).
+1. Baixe **`Framex_Setup.exe`** na aba [**Releases**](https://github.com/jhonxtan/Framex/releases/latest).
 2. Execute o instalador para criar atalhos e registrar no **Painel de Controle** (com desinstalador nativo `Uninstall.exe`).
 
 ### Opção 2 — Compilar direto do código-fonte
 Não requer Visual Studio — usa o compilador `csc.exe` nativo do Windows 10/11:
 
 ```bat
-git clone https://github.com/jhonxtan/PC-Booster-Pro.git
-cd PC-Booster-Pro
+git clone https://github.com/jhonxtan/Framex.git
+cd Framex
 build.bat
 ```
 

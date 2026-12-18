@@ -541,7 +541,7 @@ namespace PCBoosterSetup
                     rk.SetValue("QuietUninstallString", "\"" + uninstPath + "\" --uninstall --silent", RegistryValueKind.String);
                     rk.SetValue("NoModify", 1, RegistryValueKind.DWord);
                     rk.SetValue("NoRepair", 1, RegistryValueKind.DWord);
-                    rk.SetValue("URLInfoAbout", "https://github.com/jhonxtan/PC-Booster-Pro", RegistryValueKind.String);
+                    rk.SetValue("URLInfoAbout", "https://github.com/jhonxtan/Framex", RegistryValueKind.String);
                 }
             }
         }

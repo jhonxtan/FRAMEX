@@ -2,6 +2,19 @@
 
 Todas as mudanças relevantes do **Framex** são documentadas neste arquivo.
 
+## [2.1.0] - 2026-12-18
+
+### Adicionado
+- **Stutter Watchdog (Detector de "Ladrões de 1% Low"):** monitora automaticamente processos fora do jogo que causam picos de CPU/RAM durante partidas, gera relatório pós-partida e permite **Silenciar em Jogos** ou **Encerrar** com 1 clique na aba **07 | Monitor**.
+- **Isolamento Automático de Núcleos via Win32 `GetSystemCpuSetInformation`:** detecta a topologia real de qualquer CPU Intel ou AMD (Híbrida P-Cores/E-Cores, AMD Multi-CCD/X3D ou Homogênea) sem listas manuais, isolando processos de fundo nos núcleos secundários durante partidas e restaurando ao fechar.
+- **Hotkeys Globais (`RegisterHotKey`):** `Ctrl + Shift + H` (Mostrar/Ocultar Mini HUD) e `Ctrl + Shift + B` (Super Boost instantâneo) funcionando de qualquer jogo/janela.
+- **Rede Gamer Avançada (Nagle Off / `TCPNoDelay`) + Ping ao Vivo (`ms`) no Mini HUD:** toggle 3 estados para `TcpAckFrequency=1`/`TCPNoDelay=1` e latência em tempo real exibida direto no widget flutuante.
+- **Otimizações para PC Fraco + Switch de 3 estados (`OFF` / `PADRÃO` / `OTIMIZADO`):** preset 1-clique **Modo PC Fraco** e 6 ajustes leves (Animações/Sombras Off, Widgets/Edge Boost Off, SysMain Off, Windows Search Off, `Win32PrioritySeparation=0x26` e Hibernação Off).
+
+### Corrigido
+- Adicionado manifesto Win32 (`app.manifest`) para Windows 10/11 eliminando o alerta falso do Auxiliar de Compatibilidade após a desinstalação.
+- Corrigida entrada duplicada no Painel de Controle (`HKCU` exclusivo com `SHChangeNotify`).
+
 ## [2.0.0] - 2026-12-18
 
 ### Adicionado

@@ -6,7 +6,7 @@
 
 **Otimizador de FPS, Windows, Telemetria em Tempo Real & Hardware — Neon Grid Edition**
 
-![Versão](https://img.shields.io/badge/versão-2.0.0-00E599?style=for-the-badge&labelColor=000F0C)
+![Versão](https://img.shields.io/badge/versão-2.1.0-00E599?style=for-the-badge&labelColor=000F0C)
 ![Plataforma](https://img.shields.io/badge/Windows-10%20%2F%2011%20(64--bit)-132C26?style=for-the-badge&labelColor=000F0C)
 ![Compatibilidade](https://img.shields.io/badge/Hardware-AMD%20%7C%20Intel%20%7C%20NVIDIA-132C26?style=for-the-badge&labelColor=000F0C)
 ![Tecnologia](https://img.shields.io/badge/C%23%20%2F%20WPF-.NET%20Framework%204.x-132C26?style=for-the-badge&labelColor=000F0C)

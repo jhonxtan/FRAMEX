@@ -96,7 +96,7 @@ namespace PCBoosterSetup
 
         private void BuildUI()
         {
-            this.Title = isUninstallMode ? "Desinstalar Framex" : "Instalar Framex 2.0";
+            this.Title = isUninstallMode ? "Desinstalar Framex" : "Instalar Framex 2.1";
             this.Width = 520;
             this.Height = isUninstallMode ? 330 : 410;
             this.WindowStartupLocation = WindowStartupLocation.CenterScreen;
@@ -150,7 +150,7 @@ namespace PCBoosterSetup
             Grid topBar = new Grid { Background = Brushes.Transparent };
             topBar.Children.Add(new TextBlock
             {
-                Text = isUninstallMode ? "DESINSTALADOR OFICIAL // NEON GRID" : "INSTALADOR OFICIAL // v2.0.0",
+                Text = isUninstallMode ? "DESINSTALADOR OFICIAL // NEON GRID" : "INSTALADOR OFICIAL // v2.1.0",
                 FontFamily = new FontFamily("Consolas"),
                 FontSize = 10,
                 FontWeight = FontWeights.Bold,
@@ -186,7 +186,7 @@ namespace PCBoosterSetup
             StackPanel titles = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
             titles.Children.Add(new TextBlock
             {
-                Text = isUninstallMode ? "DESINSTALAR FRAMEX" : "FRAMEX 2.0",
+                Text = isUninstallMode ? "DESINSTALAR FRAMEX" : "FRAMEX 2.1",
                 FontSize = 19,
                 FontWeight = FontWeights.Bold,
                 Foreground = new SolidColorBrush(Color.FromRgb(238, 246, 243))
@@ -548,7 +548,7 @@ namespace PCBoosterSetup
                 if (rk != null)
                 {
                     rk.SetValue("DisplayName", "Framex", RegistryValueKind.String);
-                    rk.SetValue("DisplayVersion", "2.0.0", RegistryValueKind.String);
+                    rk.SetValue("DisplayVersion", "2.1.0", RegistryValueKind.String);
                     rk.SetValue("Publisher", "Framex Studio", RegistryValueKind.String);
                     rk.SetValue("DisplayIcon", File.Exists(exePath) ? (exePath + ",0") : icoPath, RegistryValueKind.String);
                     rk.SetValue("InstallLocation", installDir, RegistryValueKind.String);

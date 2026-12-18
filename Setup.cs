@@ -504,8 +504,9 @@ namespace PCBoosterSetup
                 {
                     if (run != null)
                     {
-                        if (runAtStartup) run.SetValue("PCBoosterPro", "\"" + exePath + "\"");
-                        else if (run.GetValue("PCBoosterPro") != null) run.DeleteValue("PCBoosterPro", false);
+                        if (runAtStartup) run.SetValue("Framex", "\"" + exePath + "\"");
+                        else if (run.GetValue("Framex") != null) run.DeleteValue("Framex", false);
+                        if (run.GetValue("PCBoosterPro") != null) run.DeleteValue("PCBoosterPro", false);
                     }
                 }
             }
@@ -566,7 +567,11 @@ namespace PCBoosterSetup
             {
                 using (RegistryKey run = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run", true))
                 {
-                    if (run != null && run.GetValue("PCBoosterPro") != null) run.DeleteValue("PCBoosterPro", false);
+                    if (run != null)
+                    {
+                        if (run.GetValue("Framex") != null) run.DeleteValue("Framex", false);
+                        if (run.GetValue("PCBoosterPro") != null) run.DeleteValue("PCBoosterPro", false);
+                    }
                 }
             }
             catch { }
@@ -574,7 +579,11 @@ namespace PCBoosterSetup
             {
                 using (RegistryKey un = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Uninstall", true))
                 {
-                    if (un != null) un.DeleteSubKeyTree("PCBoosterPro", false);
+                    if (un != null)
+                    {
+                        un.DeleteSubKeyTree("Framex", false);
+                        un.DeleteSubKeyTree("PCBoosterPro", false);
+                    }
                 }
             }
             catch { }

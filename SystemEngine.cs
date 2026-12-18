@@ -3,9 +3,12 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Management;
+using System.Net;
+using System.Net.NetworkInformation;
 using System.Runtime.InteropServices;
 using System.Security.Principal;
 using System.Text;
+using System.Text.RegularExpressions;
 using Microsoft.Win32;
 
 namespace GameBoosterPro
@@ -32,6 +35,7 @@ namespace GameBoosterPro
         public string OsBuild = "";
 
         public string NetworkAdapter = "Ethernet / Rede";
+        public string PrimaryDiskModel = "SSD / Disco Principal";
         public string ActivePowerPlanName = "Desconhecido";
         public string ActivePowerPlanGuid = "";
 
@@ -103,6 +107,9 @@ namespace GameBoosterPro
         public bool ClearRamOnBoost = true;
         public bool FlushDnsOnBoost = true;
         public bool KillBloatOnBoost = true;
+        public bool MinimizeToTray = true;
+        public bool AutoBoostOnGameLaunch = true;
+        public int ThermalAlertThresholdC = 85; // 0 = disabled
 
         private static string ConfigPath
         {
@@ -139,6 +146,13 @@ namespace GameBoosterPro
                         else if (k == "ClearRamOnBoost") s.ClearRamOnBoost = bv;
                         else if (k == "FlushDnsOnBoost") s.FlushDnsOnBoost = bv;
                         else if (k == "KillBloatOnBoost") s.KillBloatOnBoost = bv;
+                        else if (k == "MinimizeToTray") s.MinimizeToTray = bv;
+                        else if (k == "AutoBoostOnGameLaunch") s.AutoBoostOnGameLaunch = bv;
+                        else if (k == "ThermalAlertThresholdC")
+                        {
+                            int tVal;
+                            if (int.TryParse(v, out tVal) && tVal >= 0 && tVal <= 110) s.ThermalAlertThresholdC = tVal;
+                        }
                     }
                 }
             }
@@ -159,6 +173,9 @@ namespace GameBoosterPro
                 sb.AppendLine("ClearRamOnBoost=" + (ClearRamOnBoost ? "1" : "0"));
                 sb.AppendLine("FlushDnsOnBoost=" + (FlushDnsOnBoost ? "1" : "0"));
                 sb.AppendLine("KillBloatOnBoost=" + (KillBloatOnBoost ? "1" : "0"));
+                sb.AppendLine("MinimizeToTray=" + (MinimizeToTray ? "1" : "0"));
+                sb.AppendLine("AutoBoostOnGameLaunch=" + (AutoBoostOnGameLaunch ? "1" : "0"));
+                sb.AppendLine("ThermalAlertThresholdC=" + ThermalAlertThresholdC);
                 File.WriteAllText(ConfigPath, sb.ToString(), Encoding.UTF8);
 
                 // Apply startup registry
@@ -212,6 +229,61 @@ namespace GameBoosterPro
         public string Name;
         public string ExePath;
         public bool HighPerfGpuEnabled;
+    }
+
+    public class LiveTelemetrySample
+    {
+        public int GpuPercent = 0;
+        public long GpuVramUsedMb = 0;
+        public int DiskActivityPercent = 0;
+        public double DiskReadMbPerSec = 0;
+        public double DiskWriteMbPerSec = 0;
+        public double NetDownKbps = 0;
+        public double NetUpKbps = 0;
+
+        public double CpuTempC = 0;
+        public double GpuTempC = 0;
+        public double DiskTempC = 0;
+        public double SystemTempC = 0;
+    }
+
+    public class DnsBenchmarkResult
+    {
+        public string Name;
+        public string PrimaryIp;
+        public string SecondaryIp;
+        public bool CanApplyDns;
+        public double AvgPingMs;
+        public double JitterMs;
+        public int PacketLossPct;
+        public bool Success;
+    }
+
+    public class FpsGamePreset
+    {
+        public string Id;
+        public string Name;
+        public string Engine;
+        public string IconPath;
+        public string ProcessName;
+        public string ExePath;
+        public bool IsInstalled;
+        public string LaunchOrConfigTitle;
+        public string LaunchOrConfigValue;
+        public string LaunchOrConfigNote;
+        public List<string> CacheFolders = new List<string>();
+        public List<string> VideoChecklist = new List<string>();
+    }
+
+    public class UpdateCheckResult
+    {
+        public bool Success;
+        public bool UpdateAvailable;
+        public string CurrentVersion;
+        public string LatestVersion;
+        public string ReleaseUrl;
+        public string DownloadUrl;
+        public string Message;
     }
 
     public static class SystemEngine
@@ -519,7 +591,24 @@ namespace GameBoosterPro
             }
             catch { }
 
-            // Disks
+            // Disks & Primary Physical Drive Model
+            try
+            {
+                using (ManagementObjectSearcher s = new ManagementObjectSearcher("SELECT Model FROM Win32_DiskDrive"))
+                {
+                    foreach (ManagementObject obj in s.Get())
+                    {
+                        string m = Convert.ToString(obj["Model"]);
+                        if (!string.IsNullOrEmpty(m))
+                        {
+                            hw.PrimaryDiskModel = m.Trim();
+                            break;
+                        }
+                    }
+                }
+            }
+            catch { }
+
             try
             {
                 foreach (DriveInfo d in DriveInfo.GetDrives())
@@ -555,6 +644,773 @@ namespace GameBoosterPro
             }
 
             return hw;
+        }
+
+        private static long prevNetRx = -1;
+        private static long prevNetTx = -1;
+        private static DateTime prevNetTime = DateTime.MinValue;
+
+        public static LiveTelemetrySample SampleLiveTelemetry()
+        {
+            LiveTelemetrySample sample = new LiveTelemetrySample();
+
+            // 1. Real-time Network Throughput (Download / Upload KB/s)
+            try
+            {
+                long totalRx = 0;
+                long totalTx = 0;
+                foreach (NetworkInterface ni in NetworkInterface.GetAllNetworkInterfaces())
+                {
+                    if (ni.OperationalStatus != OperationalStatus.Up) continue;
+                    if (ni.NetworkInterfaceType == NetworkInterfaceType.Loopback || ni.NetworkInterfaceType == NetworkInterfaceType.Tunnel) continue;
+                    try
+                    {
+                        IPv4InterfaceStatistics stats = ni.GetIPv4Statistics();
+                        totalRx += stats.BytesReceived;
+                        totalTx += stats.BytesSent;
+                    }
+                    catch { }
+                }
+                DateTime now = DateTime.UtcNow;
+                if (prevNetRx >= 0 && prevNetTime != DateTime.MinValue)
+                {
+                    double dt = (now - prevNetTime).TotalSeconds;
+                    if (dt > 0.2)
+                    {
+                        long dRx = Math.Max(0, totalRx - prevNetRx);
+                        long dTx = Math.Max(0, totalTx - prevNetTx);
+                        sample.NetDownKbps = (dRx / 1024.0) / dt;
+                        sample.NetUpKbps = (dTx / 1024.0) / dt;
+                    }
+                }
+                prevNetRx = totalRx;
+                prevNetTx = totalTx;
+                prevNetTime = now;
+            }
+            catch { }
+
+            // 2. Real-time Disk Active % & Read/Write MB/s (Windows WMI PerfFormattedData)
+            try
+            {
+                using (ManagementObjectSearcher s = new ManagementObjectSearcher("SELECT Name, PercentDiskTime, DiskReadBytesPersec, DiskWriteBytesPersec FROM Win32_PerfFormattedData_PerfDisk_PhysicalDisk WHERE Name = '_Total'"))
+                {
+                    foreach (ManagementObject obj in s.Get())
+                    {
+                        try { sample.DiskActivityPercent = Math.Min(100, Math.Max(0, Convert.ToInt32(obj["PercentDiskTime"]))); } catch { }
+                        try { sample.DiskReadMbPerSec = Convert.ToDouble(obj["DiskReadBytesPersec"]) / (1024.0 * 1024.0); } catch { }
+                        try { sample.DiskWriteMbPerSec = Convert.ToDouble(obj["DiskWriteBytesPersec"]) / (1024.0 * 1024.0); } catch { }
+                        break;
+                    }
+                }
+            }
+            catch { }
+
+            // 3. Real-time GPU 3D Utilization % (Windows 10/11 WDDM GPU Performance Counters)
+            try
+            {
+                double gpuSum = 0;
+                using (ManagementObjectSearcher s = new ManagementObjectSearcher("SELECT Name, UtilizationPercentage FROM Win32_PerfFormattedData_GPUPerformanceCounters_GPUEngine"))
+                {
+                    foreach (ManagementObject obj in s.Get())
+                    {
+                        string name = Convert.ToString(obj["Name"]);
+                        if (name != null && name.IndexOf("engtype_3D", StringComparison.OrdinalIgnoreCase) >= 0)
+                        {
+                            try { gpuSum += Convert.ToDouble(obj["UtilizationPercentage"]); } catch { }
+                        }
+                    }
+                }
+                sample.GpuPercent = Math.Min(100, Math.Max(0, (int)Math.Round(gpuSum)));
+            }
+            catch { }
+
+            // 4. Real-time GPU Dedicated VRAM Usage (MB)
+            try
+            {
+                long vramSum = 0;
+                using (ManagementObjectSearcher s = new ManagementObjectSearcher("SELECT DedicatedUsage FROM Win32_PerfFormattedData_GPUPerformanceCounters_GPUAdapterMemory"))
+                {
+                    foreach (ManagementObject obj in s.Get())
+                    {
+                        try { vramSum += Convert.ToInt64(obj["DedicatedUsage"]); } catch { }
+                    }
+                }
+                sample.GpuVramUsedMb = vramSum / (1024 * 1024);
+            }
+            catch { }
+
+            // 5. Real-time Hardware Temperatures (CPU, GPU, Disk, System)
+            SampleHardwareTemperatures(sample);
+
+            return sample;
+        }
+
+        private static bool? hasNvidiaSmi = null;
+
+        private static void SampleHardwareTemperatures(LiveTelemetrySample sample)
+        {
+            // A. Optional OpenHardwareMonitor / LibreHardwareMonitor WMI bridge (exact sensors if running)
+            string[] hwNamespaces = new string[] { @"root\LibreHardwareMonitor", @"root\OpenHardwareMonitor" };
+            foreach (string ns in hwNamespaces)
+            {
+                try
+                {
+                    using (ManagementObjectSearcher s = new ManagementObjectSearcher(ns, "SELECT Name, Value, Parent FROM Sensor WHERE SensorType='Temperature'"))
+                    {
+                        foreach (ManagementObject obj in s.Get())
+                        {
+                            string n = Convert.ToString(obj["Name"]) ?? "";
+                            string p = Convert.ToString(obj["Parent"]) ?? "";
+                            double val = 0;
+                            try { val = Convert.ToDouble(obj["Value"]); } catch { }
+                            if (val <= 5 || val > 125) continue;
+
+                            if (sample.CpuTempC <= 0 && (p.IndexOf("cpu", StringComparison.OrdinalIgnoreCase) >= 0 || n.IndexOf("CPU", StringComparison.OrdinalIgnoreCase) >= 0 || n.IndexOf("Core", StringComparison.OrdinalIgnoreCase) >= 0))
+                                sample.CpuTempC = val;
+                            else if (sample.GpuTempC <= 0 && (p.IndexOf("gpu", StringComparison.OrdinalIgnoreCase) >= 0 || n.IndexOf("GPU", StringComparison.OrdinalIgnoreCase) >= 0))
+                                sample.GpuTempC = val;
+                            else if (sample.DiskTempC <= 0 && (p.IndexOf("hdd", StringComparison.OrdinalIgnoreCase) >= 0 || p.IndexOf("nvme", StringComparison.OrdinalIgnoreCase) >= 0 || n.IndexOf("Drive", StringComparison.OrdinalIgnoreCase) >= 0 || n.IndexOf("SSD", StringComparison.OrdinalIgnoreCase) >= 0))
+                                sample.DiskTempC = val;
+                            else if (sample.SystemTempC <= 0)
+                                sample.SystemTempC = val;
+                        }
+                    }
+                }
+                catch { }
+            }
+
+            // B. NVIDIA GPU Temperature via nvidia-smi (zero admin required)
+            if (sample.GpuTempC <= 0 && hasNvidiaSmi != false)
+            {
+                try
+                {
+                    string outStr = RunCommandOutput("nvidia-smi", "--query-gpu=temperature.gpu --format=csv,noheader,nounits", 800).Trim();
+                    if (!string.IsNullOrEmpty(outStr))
+                    {
+                        hasNvidiaSmi = true;
+                        string firstLine = outStr.Split(new char[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries)[0].Trim();
+                        double gTemp;
+                        if (double.TryParse(firstLine, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out gTemp) && gTemp > 5 && gTemp < 125)
+                            sample.GpuTempC = gTemp;
+                    }
+                    else
+                    {
+                        hasNvidiaSmi = false;
+                    }
+                }
+                catch { hasNvidiaSmi = false; }
+            }
+
+            // C. Windows Thermal Zone Information (non-admin CIMV2 — works on Windows 10/11)
+            if (sample.CpuTempC <= 0 || sample.SystemTempC <= 0)
+            {
+                try
+                {
+                    using (ManagementObjectSearcher s = new ManagementObjectSearcher(@"root\CIMV2", "SELECT Name, Temperature FROM Win32_PerfFormattedData_Counters_ThermalZoneInformation"))
+                    {
+                        foreach (ManagementObject obj in s.Get())
+                        {
+                            double kelvin = 0;
+                            try { kelvin = Convert.ToDouble(obj["Temperature"]); } catch { }
+                            double c = kelvin - 273.15;
+                            if (c > 10 && c < 120)
+                            {
+                                string zName = Convert.ToString(obj["Name"]) ?? "";
+                                if (sample.CpuTempC <= 0 && (zName.IndexOf("CPU", StringComparison.OrdinalIgnoreCase) >= 0 || zName.IndexOf("TZ0", StringComparison.OrdinalIgnoreCase) >= 0))
+                                    sample.CpuTempC = c;
+                                else if (sample.SystemTempC <= 0)
+                                    sample.SystemTempC = c;
+                            }
+                        }
+                    }
+                }
+                catch { }
+            }
+
+            // D. ACPI Thermal Zone (root\WMI — typically requires Admin)
+            if (sample.CpuTempC <= 0 || sample.SystemTempC <= 0)
+            {
+                try
+                {
+                    using (ManagementObjectSearcher s = new ManagementObjectSearcher(@"root\WMI", "SELECT CurrentTemperature FROM MSAcpi_ThermalZoneTemperature"))
+                    {
+                        foreach (ManagementObject obj in s.Get())
+                        {
+                            double raw = 0;
+                            try { raw = Convert.ToDouble(obj["CurrentTemperature"]); } catch { }
+                            double c = (raw / 10.0) - 273.15;
+                            if (c > 10 && c < 120)
+                            {
+                                if (sample.CpuTempC <= 0) sample.CpuTempC = c;
+                                else if (sample.SystemTempC <= 0) sample.SystemTempC = c;
+                            }
+                        }
+                    }
+                }
+                catch { }
+            }
+
+            // E. SSD / NVMe / HDD Storage Reliability Temperature (root\Microsoft\Windows\Storage)
+            if (sample.DiskTempC <= 0)
+            {
+                try
+                {
+                    using (ManagementObjectSearcher s = new ManagementObjectSearcher(@"root\Microsoft\Windows\Storage", "SELECT Temperature FROM MSFT_StorageReliabilityCounter"))
+                    {
+                        foreach (ManagementObject obj in s.Get())
+                        {
+                            double t = 0;
+                            try { t = Convert.ToDouble(obj["Temperature"]); } catch { }
+                            if (t > 5 && t < 110)
+                            {
+                                sample.DiskTempC = t;
+                                break;
+                            }
+                        }
+                    }
+                }
+                catch { }
+            }
+
+            // Fallback: if only SystemTempC was detected, mirror to CPU if CPU is still 0
+            if (sample.CpuTempC <= 0 && sample.SystemTempC > 0) sample.CpuTempC = sample.SystemTempC;
+            if (sample.SystemTempC <= 0 && sample.CpuTempC > 0) sample.SystemTempC = sample.CpuTempC;
+        }
+
+        // ================= DNS BENCHMARK & LATENCY MONITOR =================
+        public static List<DnsBenchmarkResult> RunDnsBenchmark()
+        {
+            string[][] targets = new string[][] {
+                new string[] { "Cloudflare DNS", "1.1.1.1", "1.0.0.1", "1" },
+                new string[] { "Google Public DNS", "8.8.8.8", "8.8.4.4", "1" },
+                new string[] { "Quad9 Security DNS", "9.9.9.9", "149.112.112.112", "1" },
+                new string[] { "OpenDNS Cisco", "208.67.222.222", "208.67.220.220", "1" },
+                new string[] { "Valve / Steam BR (GRU)", "155.133.227.34", "", "0" }
+            };
+
+            List<DnsBenchmarkResult> results = new List<DnsBenchmarkResult>();
+            foreach (string[] t in targets)
+            {
+                DnsBenchmarkResult r = new DnsBenchmarkResult
+                {
+                    Name = t[0],
+                    PrimaryIp = t[1],
+                    SecondaryIp = t[2],
+                    CanApplyDns = (t[3] == "1")
+                };
+
+                List<long> rtts = new List<long>();
+                int attempts = 4;
+                int lost = 0;
+                using (Ping pinger = new Ping())
+                {
+                    for (int i = 0; i < attempts; i++)
+                    {
+                        try
+                        {
+                            PingReply rep = pinger.Send(r.PrimaryIp, 700);
+                            if (rep != null && rep.Status == IPStatus.Success)
+                                rtts.Add(rep.RoundtripTime);
+                            else
+                                lost++;
+                        }
+                        catch { lost++; }
+                    }
+                }
+
+                r.PacketLossPct = (int)Math.Round((lost * 100.0) / attempts);
+                if (rtts.Count > 0)
+                {
+                    r.Success = true;
+                    double sum = 0;
+                    foreach (long v in rtts) sum += v;
+                    r.AvgPingMs = sum / rtts.Count;
+
+                    if (rtts.Count > 1)
+                    {
+                        double jSum = 0;
+                        for (int k = 1; k < rtts.Count; k++) jSum += Math.Abs(rtts[k] - rtts[k - 1]);
+                        r.JitterMs = jSum / (rtts.Count - 1);
+                    }
+                }
+                else
+                {
+                    r.Success = false;
+                    r.AvgPingMs = 999;
+                    r.JitterMs = 0;
+                }
+                results.Add(r);
+            }
+
+            results.Sort(delegate(DnsBenchmarkResult a, DnsBenchmarkResult b) {
+                if (a.CanApplyDns != b.CanApplyDns) return a.CanApplyDns ? -1 : 1;
+                return a.AvgPingMs.CompareTo(b.AvgPingMs);
+            });
+            return results;
+        }
+
+        public static bool ApplyDnsServer(string primaryIp, string secondaryIp, out string activeInterfaceName)
+        {
+            activeInterfaceName = "";
+            try
+            {
+                foreach (NetworkInterface ni in NetworkInterface.GetAllNetworkInterfaces())
+                {
+                    if (ni.OperationalStatus != OperationalStatus.Up) continue;
+                    if (ni.NetworkInterfaceType == NetworkInterfaceType.Loopback || ni.NetworkInterfaceType == NetworkInterfaceType.Tunnel) continue;
+                    IPInterfaceProperties props = ni.GetIPProperties();
+                    if (props.GatewayAddresses.Count > 0)
+                    {
+                        activeInterfaceName = ni.Name;
+                        break;
+                    }
+                }
+                if (string.IsNullOrEmpty(activeInterfaceName)) return false;
+
+                bool ok1 = RunCommandSilent("netsh", string.Format("interface ip set dns name=\"{0}\" static {1} primary", activeInterfaceName, primaryIp), 4000);
+                if (!string.IsNullOrEmpty(secondaryIp))
+                    RunCommandSilent("netsh", string.Format("interface ip add dns name=\"{0}\" {1} index=2", activeInterfaceName, secondaryIp), 4000);
+                RunCommandSilent("ipconfig", "/flushdns", 2000);
+                return ok1;
+            }
+            catch { return false; }
+        }
+
+        // ================= EXPORTABLE DIAGNOSTIC REPORT =================
+        public static string BuildDiagnosticReport(HardwareProfile hw, LiveTelemetrySample sample)
+        {
+            StringBuilder sb = new StringBuilder();
+            sb.AppendLine("====================================================================");
+            sb.AppendLine("  FRAMEX 2.0 // RELATORIO DE DIAGNOSTICO DO SISTEMA");
+            sb.AppendLine("====================================================================");
+            sb.AppendLine("Data/Hora:   " + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"));
+            sb.AppendLine("Privilegio:  " + (IsAdministrator() ? "Administrador" : "Usuario Padrao"));
+            if (hw != null)
+            {
+                sb.AppendLine("Sistema:     " + hw.OsName + " (Build " + hw.OsBuild + ")");
+                sb.AppendLine();
+                sb.AppendLine("[HARDWARE]");
+                sb.AppendLine(string.Format("  CPU:       {0} ({1}C/{2}T @ {3:F2} GHz)", hw.CpuName, hw.CpuCores, hw.CpuThreads, hw.CpuMaxMhz / 1000.0));
+                sb.AppendLine(string.Format("  GPU:       {0} ({1} MB VRAM | Driver {2})", hw.GpuName, hw.GpuVramMb, hw.GpuDriver));
+                sb.AppendLine(string.Format("  Monitor:   {0} @ {1} Hz (Max suportado: {2} Hz)", hw.MonitorResolution, hw.MonitorRefreshHz, hw.MonitorMaxSupportedHz));
+                sb.AppendLine(string.Format("  RAM:       {0} GB ({1} modulos | {2} MHz)", hw.RamTotalGb, hw.RamModules, hw.RamSpeedMhz));
+                sb.AppendLine("  Disco:     " + hw.PrimaryDiskModel);
+                sb.AppendLine("  Rede:      " + hw.NetworkAdapter);
+                sb.AppendLine("  Energia:   " + hw.ActivePowerPlanName);
+            }
+            sb.AppendLine();
+            sb.AppendLine("[VOLUMES DE DISCO]");
+            try
+            {
+                foreach (DriveInfo d in DriveInfo.GetDrives())
+                {
+                    if (!d.IsReady || d.DriveType != DriveType.Fixed) continue;
+                    double tot = (double)d.TotalSize / (1024.0 * 1024.0 * 1024.0);
+                    double free = (double)d.AvailableFreeSpace / (1024.0 * 1024.0 * 1024.0);
+                    double used = Math.Max(0, tot - free);
+                    sb.AppendLine(string.Format("  {0} ({1}): {2:F1} / {3:F1} GB usados ({4:F0}% | {5:F1} GB livres)",
+                        d.Name.TrimEnd('\\'), string.IsNullOrEmpty(d.VolumeLabel) ? "Local" : d.VolumeLabel, used, tot, tot > 0 ? (used / tot) * 100.0 : 0, free));
+                }
+            }
+            catch { }
+
+            if (sample != null)
+            {
+                sb.AppendLine();
+                sb.AppendLine("[TELEMETRIA & TEMPERATURAS]");
+                sb.AppendLine(string.Format("  GPU 3D:    {0}% | VRAM usada: {1} MB", sample.GpuPercent, sample.GpuVramUsedMb));
+                sb.AppendLine(string.Format("  Disco I/O: {0}% ativo | R: {1:F1} MB/s | W: {2:F1} MB/s", sample.DiskActivityPercent, sample.DiskReadMbPerSec, sample.DiskWriteMbPerSec));
+                sb.AppendLine(string.Format("  Rede:      Down {0:F0} KB/s | Up {1:F0} KB/s", sample.NetDownKbps, sample.NetUpKbps));
+                sb.AppendLine(string.Format("  Temps:     CPU {0} | GPU {1} | Disco {2} | Sistema {3}",
+                    sample.CpuTempC > 0 ? string.Format("{0:F0}C", sample.CpuTempC) : "N/D",
+                    sample.GpuTempC > 0 ? string.Format("{0:F0}C", sample.GpuTempC) : "N/D",
+                    sample.DiskTempC > 0 ? string.Format("{0:F0}C", sample.DiskTempC) : "N/D",
+                    sample.SystemTempC > 0 ? string.Format("{0:F0}C", sample.SystemTempC) : "N/D"));
+            }
+
+            sb.AppendLine();
+            sb.AppendLine("[OTIMIZACOES ATIVAS]");
+            sb.AppendLine("  Modo de Jogo:      " + (IsGameModeEnabled() ? "ATIVO" : "Padrao"));
+            sb.AppendLine("  Game DVR Off:      " + (IsGameDvrDisabled() ? "ATIVO" : "Padrao"));
+            sb.AppendLine("  Mouse 1:1:         " + (IsMouseAccelDisabled() ? "ATIVO" : "Padrao"));
+            sb.AppendLine("  MMCSS Jogos:       " + (IsMmcssOptimized() ? "ATIVO" : "Padrao"));
+            sb.AppendLine("  MPO Desativado:    " + (IsMpoDisabled() ? "ATIVO" : "Padrao"));
+            sb.AppendLine("  Core Parking Off:  " + (IsCoreParkingDisabled() ? "ATIVO" : "Padrao"));
+            sb.AppendLine("  PCIe ASPM Off:     " + (IsPciePowerSavingOff() ? "ATIVO" : "Padrao"));
+            sb.AppendLine("  HAGS GPU:          " + (IsHagsEnabled() ? "ATIVO" : "Padrao"));
+            sb.AppendLine("====================================================================");
+            return sb.ToString();
+        }
+
+        // ================= UNIVERSAL FPS GAME PRESETS & OPTIMIZER =================
+        public static bool SetDisableFullscreenOptimizations(string exePath, bool disable)
+        {
+            if (string.IsNullOrEmpty(exePath)) return false;
+            try
+            {
+                using (RegistryKey rk = Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\Windows NT\CurrentVersion\AppCompatFlags\Layers"))
+                {
+                    if (rk == null) return false;
+                    if (disable) rk.SetValue(exePath, "~ DISABLEDXMAXIMIZEDWINDOWEDMODE", RegistryValueKind.String);
+                    else if (rk.GetValue(exePath) != null) rk.DeleteValue(exePath, false);
+                    return true;
+                }
+            }
+            catch { return false; }
+        }
+
+        private static string FindExistingPath(params string[] candidates)
+        {
+            foreach (string c in candidates)
+            {
+                try { if (!string.IsNullOrEmpty(c) && File.Exists(c)) return c; } catch { }
+            }
+            return "";
+        }
+
+        public static List<FpsGamePreset> GetFpsGamePresets(HardwareProfile hw)
+        {
+            int cores = (hw != null && hw.CpuCores > 0) ? hw.CpuCores : Environment.ProcessorCount;
+            int threads = (hw != null && hw.CpuThreads > 0) ? hw.CpuThreads : Environment.ProcessorCount;
+            int codWorkers = Math.Max(2, Math.Min(12, cores - 1));
+            bool isNv = hw != null && hw.IsNvidiaGpu;
+            bool isAmd = hw != null && hw.IsAmdGpu;
+            string reflexTip = isNv
+                ? "• NVIDIA Reflex Baixa Latência: Ativado + Boost (menor input lag no pipeline de render)"
+                : (isAmd
+                    ? "• AMD Adrenalin: Radeon Anti-Lag Ativado • Radeon Chill Desativado • Enhanced Sync Off"
+                    : "• Driver Gráfico: Modo de Baixa Latência Ativado • V-Sync Desativado");
+
+            string local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+            string pf = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
+            string pf86 = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86);
+
+            List<FpsGamePreset> list = new List<FpsGamePreset>();
+
+            // 1. VALORANT
+            FpsGamePreset val = new FpsGamePreset
+            {
+                Id = "valorant",
+                Name = "VALORANT",
+                Engine = "Unreal Engine 4 • Riot",
+                IconPath = "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8z",
+                ProcessName = "VALORANT-Win64-Shipping",
+                ExePath = FindExistingPath(
+                    @"C:\Riot Games\VALORANT\live\ShooterGame\Binaries\Win64\VALORANT-Win64-Shipping.exe",
+                    @"D:\Riot Games\VALORANT\live\ShooterGame\Binaries\Win64\VALORANT-Win64-Shipping.exe"),
+                LaunchOrConfigTitle = "Ajustes Chave de Engine & Input (VALORANT)",
+                LaunchOrConfigValue = "RawInputBuffer=ON  |  MultithreadedRendering=ON  |  VSync=OFF",
+                LaunchOrConfigNote = "Ative 'Buffer de Entrada Bruta' em Geral > Mouse para polling rate 1000Hz–8000Hz sem micro-stutters."
+            };
+            val.IsInstalled = !string.IsNullOrEmpty(val.ExePath);
+            val.CacheFolders.Add(Path.Combine(local, @"VALORANT\Saved\webcache"));
+            val.CacheFolders.Add(Path.Combine(local, @"VALORANT\Saved\webcache_4430"));
+            val.CacheFolders.Add(Path.Combine(local, @"VALORANT\Saved\Logs"));
+            val.VideoChecklist.Add("• Renderização Multithread: Ativado (essencial para FPS alto na sua CPU)");
+            val.VideoChecklist.Add("• Material / Textura / Detalhe / UI: Baixo  |  Vinheta & V-Sync: Desativado");
+            val.VideoChecklist.Add("• Anti-Aliasing: MSAA 2x ou Nenhum  |  Filtragem Anisotrópica: 2x ou 4x");
+            val.VideoChecklist.Add("• Melhorar Clareza / Bloom / Distorção / Sombras Projetadas: Desativado");
+            val.VideoChecklist.Add(reflexTip);
+            list.Add(val);
+
+            // 2. CALL OF DUTY / WARZONE
+            FpsGamePreset cod = new FpsGamePreset
+            {
+                Id = "cod",
+                Name = "Call of Duty / Warzone",
+                Engine = "IW 9.0 Engine • Activision",
+                IconPath = "M12 2L2 7l10 5 10-5-10-5z M2 17l10 5 10-5 M2 12l10 5 10-5",
+                ProcessName = "cod",
+                ExePath = FindExistingPath(
+                    Path.Combine(pf86, @"Call of Duty\_retail_\cod.exe"),
+                    Path.Combine(pf86, @"Steam\steamapps\common\Call of Duty HQ\cod.exe"),
+                    @"D:\Games\Call of Duty\_retail_\cod.exe",
+                    @"D:\SteamLibrary\steamapps\common\Call of Duty HQ\cod.exe"),
+                LaunchOrConfigTitle = string.Format("Configuração options.4.cod23.cst (Calculado para {0} Núcleos)", cores),
+                LaunchOrConfigValue = string.Format("RendererWorkerCount:0.0 = {0}  |  VideoMemoryScale:0.0 = 0.75", codWorkers),
+                LaunchOrConfigNote = "Abra Documentos\\Call of Duty\\players\\options.*.cst e defina RendererWorkerCount para (núcleos físicos - 1) para eliminar stutters no Warzone."
+            };
+            cod.IsInstalled = !string.IsNullOrEmpty(cod.ExePath);
+            cod.CacheFolders.Add(Path.Combine(local, @"Activision\Call of Duty\shadercache"));
+            cod.CacheFolders.Add(Path.Combine(local, @"NVIDIA\DXCache"));
+            cod.VideoChecklist.Add("• Modo de Exibição: Tela Cheia Exclusiva  |  Escala de VRAM: 70%–80%");
+            cod.VideoChecklist.Add("• Upscaling: FidelityFX CAS (70–80%) para nitidez ou DLSS/FSR em Desempenho");
+            cod.VideoChecklist.Add("• Streaming de Texturas Sob Demanda: Mínimo (evita picos de ping e lag)");
+            cod.VideoChecklist.Add("• Sombras / Reflexos / Volumetria / Água / Clima: Baixo ou Desativado");
+            cod.VideoChecklist.Add(reflexTip);
+            list.Add(cod);
+
+            // 3. RAINBOW SIX SIEGE
+            FpsGamePreset r6 = new FpsGamePreset
+            {
+                Id = "r6",
+                Name = "Rainbow Six Siege",
+                Engine = "AnvilNext 2.0 • Ubisoft",
+                IconPath = "M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z M9 12l2 2 4-4",
+                ProcessName = "RainbowSix",
+                ExePath = FindExistingPath(
+                    Path.Combine(pf86, @"Steam\steamapps\common\Tom Clancy's Rainbow Six Siege\RainbowSix.exe"),
+                    Path.Combine(pf86, @"Ubisoft\Ubisoft Game Launcher\games\Tom Clancy's Rainbow Six Siege\RainbowSix.exe"),
+                    @"D:\SteamLibrary\steamapps\common\Tom Clancy's Rainbow Six Siege\RainbowSix.exe"),
+                LaunchOrConfigTitle = "Parâmetros Competitivos Recomendados (R6 Siege)",
+                LaunchOrConfigValue = "DirectX 12 / Vulkan  |  RawInput=ON  |  VSync=OFF",
+                LaunchOrConfigNote = "Mantenha Sombras em 'Médio' (nunca Baixo) para continuar vendo sombras dinâmicas de operadores inimigos em corredores."
+            };
+            r6.IsInstalled = !string.IsNullOrEmpty(r6.ExePath);
+            r6.CacheFolders.Add(Path.Combine(local, @"Ubisoft\r6siege"));
+            r6.VideoChecklist.Add("• Qualidade de Sombras: Médio (essencial para ver sombras de inimigos)");
+            r6.VideoChecklist.Add("• Qualidade de LOD: Médio ou Alto (melhora visibilidade em pixels distantes)");
+            r6.VideoChecklist.Add("• Texturas: Médio/Alto (conforme VRAM)  |  Shading / Reflexos / Oclusão: Baixo/Off");
+            r6.VideoChecklist.Add("• Anti-Aliasing: Desativado ou T-AA com Escala 100% + Nitidez 50");
+            r6.VideoChecklist.Add(reflexTip);
+            list.Add(r6);
+
+            // 4. FORTNITE
+            FpsGamePreset fn = new FpsGamePreset
+            {
+                Id = "fortnite",
+                Name = "Fortnite",
+                Engine = "Unreal Engine 5 • Epic Games",
+                IconPath = "M13 2L3 14h9l-1 8 10-12h-9l1-8z",
+                ProcessName = "FortniteClient-Win64-Shipping",
+                ExePath = FindExistingPath(
+                    Path.Combine(pf, @"Epic Games\Fortnite\FortniteGame\Binaries\Win64\FortniteClient-Win64-Shipping.exe"),
+                    @"D:\Epic Games\Fortnite\FortniteGame\Binaries\Win64\FortniteClient-Win64-Shipping.exe"),
+                LaunchOrConfigTitle = "Argumentos de Linha de Comando (Epic Games Launcher)",
+                LaunchOrConfigValue = "-USEALLAVAILABLECORES -nosplash -notexturestreaming -lanplay",
+                LaunchOrConfigNote = "Na Epic Games: Configurações > Fortnite > Argumentos adicionais de linha de comando. Use Modo Desempenho (DirectX 11) para máximo FPS."
+            };
+            fn.IsInstalled = !string.IsNullOrEmpty(fn.ExePath);
+            fn.CacheFolders.Add(Path.Combine(local, @"FortniteGame\Saved\Logs"));
+            fn.CacheFolders.Add(Path.Combine(local, @"FortniteGame\Saved\Crashes"));
+            fn.VideoChecklist.Add("• Modo de Renderização: Desempenho (Fidelidade Gráfica Baixa) ou DirectX 12");
+            fn.VideoChecklist.Add("• Nanite / Lumen / Sombras / Pós-Processamento / Efeitos: Desativado ou Baixo");
+            fn.VideoChecklist.Add("• Distância de Visão: Média ou Longe  |  Malhas (Meshes): Baixo (competitivo)");
+            fn.VideoChecklist.Add("• Replays: Desative gravação de Replays em Configurações para reduzir quedas de FPS");
+            fn.VideoChecklist.Add(reflexTip);
+            list.Add(fn);
+
+            // 5. APEX LEGENDS
+            FpsGamePreset apex = new FpsGamePreset
+            {
+                Id = "apex",
+                Name = "Apex Legends",
+                Engine = "Source (Respawn) • EA",
+                IconPath = "M22 12h-4l-3 9L9 3l-3 9H2",
+                ProcessName = "r5apex",
+                ExePath = FindExistingPath(
+                    Path.Combine(pf86, @"Steam\steamapps\common\Apex Legends\r5apex.exe"),
+                    Path.Combine(pf, @"EA Games\Apex\r5apex.exe"),
+                    @"D:\SteamLibrary\steamapps\common\Apex Legends\r5apex.exe"),
+                LaunchOrConfigTitle = string.Format("Opções de Inicialização Steam / EA App ({0} Threads)", threads),
+                LaunchOrConfigValue = string.Format("-novid -dev +fps_max 0 +cl_showfps 4 -threads {0}", threads),
+                LaunchOrConfigNote = "Cole nas Opções de Inicialização do Apex Legends na Steam ou EA App para pular intros e liberar o teto de FPS."
+            };
+            apex.IsInstalled = !string.IsNullOrEmpty(apex.ExePath);
+            apex.CacheFolders.Add(Path.Combine(local, @"Respawn\Apex\local"));
+            apex.VideoChecklist.Add("• Modo de Exibição: Tela Cheia  |  V-Sync: Desativado  |  Adaptive Res: 0");
+            apex.VideoChecklist.Add("• Orçamento de Streaming de Textura: 2–3 GB (evita engasgos de VRAM)");
+            apex.VideoChecklist.Add("• Detalhe de Modelo: Baixo/Médio  |  Sombras / Iluminação Volumétrica / Ragdolls: Baixo/Off");
+            apex.VideoChecklist.Add(reflexTip);
+            list.Add(apex);
+
+            // 6. OVERWATCH 2
+            FpsGamePreset ow = new FpsGamePreset
+            {
+                Id = "overwatch2",
+                Name = "Overwatch 2",
+                Engine = "Blizzard Engine • Battle.net",
+                IconPath = "M4 4h16v16H4z M9 9h6v6H9z",
+                ProcessName = "Overwatch",
+                ExePath = FindExistingPath(
+                    Path.Combine(pf86, @"Overwatch\_retail_\Overwatch.exe"),
+                    Path.Combine(pf86, @"Steam\steamapps\common\Overwatch\Overwatch.exe"),
+                    @"D:\SteamLibrary\steamapps\common\Overwatch\Overwatch.exe"),
+                LaunchOrConfigTitle = "Ajustes de Baixa Latência (Overwatch 2)",
+                LaunchOrConfigValue = "ReduceBuffering=ON  |  HighPrecisionMouseInput=ON  |  DynamicRenderScale=OFF",
+                LaunchOrConfigNote = "Ative 'Entrada de Mouse de Alta Precisão' em Jogabilidade para disparos registrados entre frames (sub-tick)."
+            };
+            ow.IsInstalled = !string.IsNullOrEmpty(ow.ExePath);
+            ow.CacheFolders.Add(Path.Combine(local, @"Blizzard Entertainment\Overwatch\Cache"));
+            ow.VideoChecklist.Add("• Escala de Renderização Dinâmica: Desativado  |  Escala Fixa: 75% ou 100%");
+            ow.VideoChecklist.Add("• Reduzir Buffering: Ativado  |  V-Sync & Buffering Triplo: Desativado");
+            ow.VideoChecklist.Add("• Qualidade Gráfica Geral: Baixo  |  Qualidade de Texturas: Médio");
+            ow.VideoChecklist.Add(reflexTip);
+            list.Add(ow);
+
+            return list;
+        }
+
+        public static long CleanFpsGameCaches(FpsGamePreset preset, out int deletedFiles)
+        {
+            deletedFiles = 0;
+            long freed = 0;
+            List<string> folders = new List<string>();
+            if (preset != null && preset.CacheFolders != null) folders.AddRange(preset.CacheFolders);
+
+            // Also include DirectX Shader Cache for smooth frame pacing
+            string local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+            folders.Add(Path.Combine(local, "D3DSCache"));
+
+            foreach (string dir in folders)
+            {
+                try
+                {
+                    if (!Directory.Exists(dir)) continue;
+                    foreach (string file in Directory.GetFiles(dir, "*", SearchOption.AllDirectories))
+                    {
+                        try
+                        {
+                            long sz = new FileInfo(file).Length;
+                            File.Delete(file);
+                            freed += sz;
+                            deletedFiles++;
+                        }
+                        catch { }
+                    }
+                }
+                catch { }
+            }
+            return freed;
+        }
+
+        public static string ApplyFpsGamePreset(FpsGamePreset preset)
+        {
+            if (preset == null) return "Nenhum jogo selecionado.";
+            List<string> applied = new List<string>();
+
+            if (!string.IsNullOrEmpty(preset.ExePath) && File.Exists(preset.ExePath))
+            {
+                if (SetGameHighPerfGpu(preset.ExePath, true)) applied.Add("GPU Alto Desempenho");
+                if (SetDisableFullscreenOptimizations(preset.ExePath, true)) applied.Add("FSO Off (menor input lag)");
+            }
+
+            ApplyWinTweak("gamemode", true);
+            ApplyWinTweak("gamedvr", true);
+            ApplyWinTweak("mouse1to1", true);
+            ApplyWinTweak("mmcss", true);
+            ActivateBestPowerPlan();
+            applied.Add("Pacote Competitivo + Energia Máxima");
+
+            int delFiles;
+            long freed = CleanFpsGameCaches(preset, out delFiles);
+            if (freed > 0) applied.Add("Cache limpo (" + FormatBytes(freed) + ")");
+
+            return string.Join(" • ", applied.ToArray());
+        }
+
+        // ================= APP UPDATE CHECKER (GITHUB RELEASES API) =================
+        public const string CurrentAppVersion = "2.0.0";
+        public const string RepoReleasesUrl = "https://github.com/jhonxtan/PC-Booster-Pro/releases";
+        private const string RepoApiLatestRelease = "https://api.github.com/repos/jhonxtan/PC-Booster-Pro/releases/latest";
+
+        public static UpdateCheckResult CheckForAppUpdates()
+        {
+            UpdateCheckResult res = new UpdateCheckResult
+            {
+                CurrentVersion = CurrentAppVersion,
+                LatestVersion = CurrentAppVersion,
+                ReleaseUrl = RepoReleasesUrl,
+                DownloadUrl = RepoReleasesUrl
+            };
+
+            try
+            {
+                // Enable TLS 1.2 (3072) required by GitHub API on .NET Framework 4.0
+                try { ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072 | SecurityProtocolType.Tls; } catch { }
+
+                HttpWebRequest req = (HttpWebRequest)WebRequest.Create(RepoApiLatestRelease);
+                req.Method = "GET";
+                req.UserAgent = "Framex/" + CurrentAppVersion;
+                req.Accept = "application/vnd.github+json";
+                req.Timeout = 6000;
+                req.ReadWriteTimeout = 6000;
+
+                using (HttpWebResponse resp = (HttpWebResponse)req.GetResponse())
+                using (StreamReader sr = new StreamReader(resp.GetResponseStream(), Encoding.UTF8))
+                {
+                    string json = sr.ReadToEnd();
+                    string tag = ExtractJsonString(json, "tag_name");
+                    string htmlUrl = ExtractJsonString(json, "html_url");
+                    string dlUrl = ExtractExeDownloadUrl(json);
+
+                    if (!string.IsNullOrEmpty(htmlUrl)) res.ReleaseUrl = htmlUrl;
+                    res.DownloadUrl = !string.IsNullOrEmpty(dlUrl) ? dlUrl : res.ReleaseUrl;
+
+                    if (!string.IsNullOrEmpty(tag))
+                    {
+                        string cleanTag = tag.TrimStart('v', 'V').Trim();
+                        res.LatestVersion = cleanTag;
+                        res.Success = true;
+                        res.UpdateAvailable = IsNewerVersion(cleanTag, CurrentAppVersion);
+                        res.Message = res.UpdateAvailable
+                            ? string.Format("Nova versão disponível: v{0} (você está na v{1}).", cleanTag, CurrentAppVersion)
+                            : string.Format("Você já está na versão mais recente (v{0}).", CurrentAppVersion);
+                    }
+                    else
+                    {
+                        res.Success = true;
+                        res.UpdateAvailable = false;
+                        res.Message = string.Format("Você já está na versão mais recente (v{0}).", CurrentAppVersion);
+                    }
+                }
+            }
+            catch (WebException wex)
+            {
+                HttpWebResponse errResp = wex.Response as HttpWebResponse;
+                if (errResp != null && errResp.StatusCode == HttpStatusCode.NotFound)
+                {
+                    // No GitHub Release published yet
+                    res.Success = true;
+                    res.UpdateAvailable = false;
+                    res.Message = string.Format("Você está na versão mais recente (v{0}) — nenhuma release mais nova publicada no GitHub.", CurrentAppVersion);
+                }
+                else
+                {
+                    res.Success = false;
+                    res.Message = "Não foi possível consultar o GitHub (verifique sua conexão com a internet).";
+                }
+            }
+            catch
+            {
+                res.Success = false;
+                res.Message = "Não foi possível verificar atualizações no momento.";
+            }
+
+            return res;
+        }
+
+        private static string ExtractJsonString(string json, string key)
+        {
+            Match m = Regex.Match(json, "\"" + Regex.Escape(key) + "\"\\s*:\\s*\"([^\"]+)\"");
+            return m.Success ? m.Groups[1].Value : "";
+        }
+
+        private static string ExtractExeDownloadUrl(string json)
+        {
+            Match m = Regex.Match(json, "\"browser_download_url\"\\s*:\\s*\"([^\"]+\\.exe)\"", RegexOptions.IgnoreCase);
+            return m.Success ? m.Groups[1].Value : "";
+        }
+
+        private static bool IsNewerVersion(string remoteVer, string localVer)
+        {
+            try
+            {
+                Version r = new Version(NormalizeVersion(remoteVer));
+                Version l = new Version(NormalizeVersion(localVer));
+                return r.CompareTo(l) > 0;
+            }
+            catch { return !string.Equals(remoteVer, localVer, StringComparison.OrdinalIgnoreCase); }
+        }
+
+        private static string NormalizeVersion(string v)
+        {
+            string clean = Regex.Replace(v ?? "0.0.0", "[^0-9.]", "");
+            string[] parts = clean.Split(new char[] { '.' }, StringSplitOptions.RemoveEmptyEntries);
+            if (parts.Length == 1) return parts[0] + ".0.0";
+            if (parts.Length == 2) return parts[0] + "." + parts[1] + ".0";
+            if (parts.Length >= 3) return parts[0] + "." + parts[1] + "." + parts[2];
+            return "0.0.0";
         }
 
         public static List<PowerPlanItem> GetPowerPlans()
@@ -1120,7 +1976,7 @@ namespace GameBoosterPro
 
             StringBuilder sb = new StringBuilder();
             sb.AppendLine("// ========================================================");
-            sb.AppendLine("// PC BOOSTER PRO v2.0 - CS2 AUTOEXEC (UNIVERSAL)");
+            sb.AppendLine("// FRAMEX v2.0 - CS2 AUTOEXEC (UNIVERSAL)");
             sb.AppendLine("// Perfil: " + profileTitle);
             sb.AppendLine("// Gerado em: " + DateTime.Now.ToString("dd/MM/yyyy HH:mm"));
             sb.AppendLine("// ========================================================");

@@ -17,61 +17,72 @@ using System.Windows.Threading;
 
 namespace GameBoosterPro
 {
-    public static class ApplePalette
+    public static class SwissPalette
     {
-        // Exact attached monochrome palette:
-        // #F2F2F2 | #BFBFBF | #8C8C8C | #404040 | #000000
-        public static readonly Color White = Color.FromRgb(242, 242, 242);    // #F2F2F2
-        public static readonly Color Silver = Color.FromRgb(191, 191, 191);   // #BFBFBF
-        public static readonly Color Gray = Color.FromRgb(140, 140, 140);     // #8C8C8C
-        public static readonly Color Graphite = Color.FromRgb(64, 64, 64);    // #404040
-        public static readonly Color Black = Color.FromRgb(0, 0, 0);          // #000000
+        // Neon.com Dark-first Minimalism + Swiss Architectural Grid
+        // Primary: #000F0C | Secondary: #00E599
+        public static readonly Color PrimaryBg = Color.FromRgb(0, 15, 12);         // #000F0C
+        public static readonly Color Surface = Color.FromRgb(5, 22, 18);           // #051612
+        public static readonly Color SurfaceAlt = Color.FromRgb(10, 31, 26);       // #0A1F1A
+        public static readonly Color SurfaceHover = Color.FromRgb(15, 43, 36);     // #0F2B24
 
-        public static SolidColorBrush BrushWhite { get { return new SolidColorBrush(White); } }
-        public static SolidColorBrush BrushSilver { get { return new SolidColorBrush(Silver); } }
-        public static SolidColorBrush BrushGray { get { return new SolidColorBrush(Gray); } }
-        public static SolidColorBrush BrushGraphite { get { return new SolidColorBrush(Graphite); } }
-        public static SolidColorBrush BrushBlack { get { return new SolidColorBrush(Black); } }
+        public static readonly Color Accent = Color.FromRgb(0, 229, 153);          // #00E599 (Neon Mint)
+        public static readonly Color AccentHover = Color.FromRgb(51, 236, 176);    // #33ECB0
+        public static readonly Color AccentDim = Color.FromRgb(0, 179, 119);       // #00B377
 
-        public static Brush GlassSurface(byte topAlpha, byte bottomAlpha)
+        public static readonly Color BorderHairline = Color.FromRgb(19, 44, 38);   // #132C26
+        public static readonly Color BorderStrong = Color.FromRgb(29, 66, 57);     // #1D4239
+
+        public static readonly Color TextPrimary = Color.FromRgb(238, 246, 243);   // #EEF6F3
+        public static readonly Color TextSecondary = Color.FromRgb(143, 168, 160); // #8FA8A0
+        public static readonly Color TextMuted = Color.FromRgb(95, 126, 117);      // #5F7E75
+
+        public static SolidColorBrush BrushPrimaryBg { get { return new SolidColorBrush(PrimaryBg); } }
+        public static SolidColorBrush BrushSurface { get { return new SolidColorBrush(Surface); } }
+        public static SolidColorBrush BrushSurfaceAlt { get { return new SolidColorBrush(SurfaceAlt); } }
+        public static SolidColorBrush BrushSurfaceHover { get { return new SolidColorBrush(SurfaceHover); } }
+
+        public static SolidColorBrush BrushAccent { get { return new SolidColorBrush(Accent); } }
+        public static SolidColorBrush BrushAccentHover { get { return new SolidColorBrush(AccentHover); } }
+        public static SolidColorBrush BrushAccentDim { get { return new SolidColorBrush(AccentDim); } }
+        public static SolidColorBrush BrushAccentTint { get { return new SolidColorBrush(Color.FromArgb(26, 0, 229, 153)); } }
+        public static SolidColorBrush BrushAccentBorder { get { return new SolidColorBrush(Color.FromArgb(95, 0, 229, 153)); } }
+
+        public static SolidColorBrush BrushBorderHairline { get { return new SolidColorBrush(BorderHairline); } }
+        public static SolidColorBrush BrushBorderStrong { get { return new SolidColorBrush(BorderStrong); } }
+
+        public static SolidColorBrush BrushTextPrimary { get { return new SolidColorBrush(TextPrimary); } }
+        public static SolidColorBrush BrushTextSecondary { get { return new SolidColorBrush(TextSecondary); } }
+        public static SolidColorBrush BrushTextMuted { get { return new SolidColorBrush(TextMuted); } }
+
+        public static readonly FontFamily FontDisplay = new FontFamily("Segoe UI");
+        public static readonly FontFamily FontMono = new FontFamily("Consolas");
+
+        // Neon.com Architectural Coordinate Grid Brush
+        public static Brush CreateGridBrush(double cellSize, byte lineAlpha, bool withCrosshair)
         {
-            LinearGradientBrush lgb = new LinearGradientBrush();
-            lgb.StartPoint = new Point(0, 0);
-            lgb.EndPoint = new Point(0.2, 1);
-            lgb.GradientStops.Add(new GradientStop(Color.FromArgb(topAlpha, 64, 64, 64), 0.0));
-            lgb.GradientStops.Add(new GradientStop(Color.FromArgb(bottomAlpha, 64, 64, 64), 1.0));
-            return lgb;
-        }
+            DrawingGroup group = new DrawingGroup();
 
-        public static Brush GlassSurfaceLight()
-        {
-            LinearGradientBrush lgb = new LinearGradientBrush();
-            lgb.StartPoint = new Point(0, 0);
-            lgb.EndPoint = new Point(0.5, 1);
-            lgb.GradientStops.Add(new GradientStop(Color.FromArgb(46, 242, 242, 242), 0.0));
-            lgb.GradientStops.Add(new GradientStop(Color.FromArgb(72, 64, 64, 64), 0.45));
-            lgb.GradientStops.Add(new GradientStop(Color.FromArgb(48, 64, 64, 64), 1.0));
-            return lgb;
-        }
+            GeometryGroup lines = new GeometryGroup();
+            lines.Children.Add(new LineGeometry(new Point(0, 0), new Point(cellSize, 0)));
+            lines.Children.Add(new LineGeometry(new Point(0, 0), new Point(0, cellSize)));
 
-        public static Brush GlassSpecularBorder(bool strong)
-        {
-            LinearGradientBrush lgb = new LinearGradientBrush();
-            lgb.StartPoint = new Point(0, 0);
-            lgb.EndPoint = new Point(1, 1);
-            if (strong)
+            Pen gridPen = new Pen(new SolidColorBrush(Color.FromArgb(lineAlpha, 0, 229, 153)), 0.7);
+            group.Children.Add(new GeometryDrawing(null, gridPen, lines));
+
+            if (withCrosshair)
             {
-                lgb.GradientStops.Add(new GradientStop(Color.FromArgb(140, 242, 242, 242), 0.0));
-                lgb.GradientStops.Add(new GradientStop(Color.FromArgb(55, 191, 191, 191), 0.5));
-                lgb.GradientStops.Add(new GradientStop(Color.FromArgb(85, 140, 140, 140), 1.0));
+                RectangleGeometry dot = new RectangleGeometry(new Rect(0, 0, 2, 2));
+                group.Children.Add(new GeometryDrawing(new SolidColorBrush(Color.FromArgb((byte)Math.Min(255, lineAlpha * 2), 0, 229, 153)), null, dot));
             }
-            else
+
+            DrawingBrush brush = new DrawingBrush(group)
             {
-                lgb.GradientStops.Add(new GradientStop(Color.FromArgb(85, 242, 242, 242), 0.0));
-                lgb.GradientStops.Add(new GradientStop(Color.FromArgb(30, 191, 191, 191), 0.5));
-                lgb.GradientStops.Add(new GradientStop(Color.FromArgb(55, 140, 140, 140), 1.0));
-            }
-            return lgb;
+                TileMode = TileMode.Tile,
+                Viewport = new Rect(0, 0, cellSize, cellSize),
+                ViewportUnits = BrushMappingMode.Absolute
+            };
+            return brush;
         }
     }
 
@@ -132,10 +143,30 @@ namespace GameBoosterPro
         private TextBlock txtDiskVal;
         private TextBlock txtTempVal;
 
-        private System.Windows.Shapes.Path sparkCpu;
-        private System.Windows.Shapes.Path sparkRam;
-        private System.Windows.Shapes.Path sparkDisk;
-        private System.Windows.Shapes.Path sparkTemp;
+        private TextBlock txtCpuSub;
+        private TextBlock txtRamSub;
+        private TextBlock txtDiskSub;
+        private TextBlock txtGpuSub;
+
+        private TextBlock txtCpuDetail;
+        private TextBlock txtRamDetail;
+        private TextBlock txtDiskDetail;
+        private TextBlock txtGpuDetail;
+
+        private LiveTelemetrySample liveTelemetry = new LiveTelemetrySample();
+        private bool isSamplingLiveTelemetry = false;
+        private List<double> gpuHistory = new List<double>();
+
+        private Canvas canvasCpuMini;
+        private System.Windows.Shapes.Path pathCpuMiniLine;
+        private System.Windows.Shapes.Path pathCpuMiniArea;
+
+        private ProgressBar pbRamDash;
+        private ProgressBar pbDiskDash;
+
+        private Canvas canvasGpuMini;
+        private System.Windows.Shapes.Path pathGpuMiniLine;
+        private System.Windows.Shapes.Path pathGpuMiniArea;
 
         private TextBlock tbBannerTitle;
         private TextBlock tbBannerSub;
@@ -165,7 +196,7 @@ namespace GameBoosterPro
 
         private TextBlock txtFooterTime;
         private TextBlock txtTopStatus;
-        private Ellipse dotTopStatus;
+        private Rectangle dotTopStatus;
 
         // Dynamic Island Toast System
         private Border toastBorder;
@@ -173,6 +204,20 @@ namespace GameBoosterPro
         private TextBlock txtToastTitle;
         private TextBlock txtToastMsg;
         private DispatcherTimer toastTimer;
+
+        // System Tray, Auto-Boost, Mini HUD & Thermal Alert state
+        private System.Windows.Forms.NotifyIcon trayIcon;
+        private HudOverlayWindow hudWindow;
+        private Button btnToggleHud;
+        private bool forceExit = false;
+        private bool trayTipShown = false;
+        private string activeAutoBoostGame = null;
+        private DateTime lastThermalAlertUtc = DateTime.MinValue;
+        private static readonly string[] WatchedGameProcesses = new string[] {
+            "cs2", "VALORANT-Win64-Shipping", "FortniteClient-Win64-Shipping",
+            "r5apex", "cod", "League of Legends", "Overwatch", "dota2",
+            "RocketLeague", "RainbowSix", "TslGame"
+        };
 
         // Hardware Monitor Timer
         private DispatcherTimer timer;
@@ -186,13 +231,15 @@ namespace GameBoosterPro
             {
                 cpuHistory.Add(14 + rnd.Next(-3, 6));
                 ramHistory.Add(34 + rnd.Next(-2, 4));
+                gpuHistory.Add(8 + rnd.Next(-2, 5));
             }
 
             appSettings = AppSettings.Load();
             hwProfile = new HardwareProfile();
 
-            ApplyAppleGlassThemeStyles();
+            ApplySwissThemeStyles();
             InitializeComponent();
+            InitSystemTray();
             InitTimer();
             UpdateMetrics();
 
@@ -214,6 +261,7 @@ namespace GameBoosterPro
                             ? "GPU AMD Radeon detectada: ative Radeon Anti-Lag no Adrenalin, desative MPO e limpe AMD DxCache."
                             : "Limpe o cache de shaders DirectX e mantenha o driver de vídeo atualizado para evitar stutters.");
                     if (txtTipMsg != null && tipIndex == 0) txtTipMsg.Text = tipsList[0];
+                    UpdateDashboardHardwareLabels();
                     RefreshHardwareView();
                     SelectCs2Profile(selectedCs2Profile);
                 });
@@ -278,15 +326,208 @@ namespace GameBoosterPro
             }
         }
 
-        // ================= APPLE LIQUID GLASS GLOBAL STYLES =================
-        private void ApplyAppleGlassThemeStyles()
+        // ================= SYSTEM TRAY (BANDEJA DO SISTEMA) =================
+        private void InitSystemTray()
+        {
+            try
+            {
+                trayIcon = new System.Windows.Forms.NotifyIcon();
+                try
+                {
+                    string exeFile = Process.GetCurrentProcess().MainModule.FileName;
+                    trayIcon.Icon = System.Drawing.Icon.ExtractAssociatedIcon(exeFile);
+                }
+                catch
+                {
+                    trayIcon.Icon = System.Drawing.SystemIcons.Application;
+                }
+                trayIcon.Text = "Framex 2.0 — Monitoramento Ativo";
+                trayIcon.Visible = true;
+
+                System.Windows.Forms.ContextMenuStrip menu = new System.Windows.Forms.ContextMenuStrip();
+                menu.Items.Add("Abrir Framex", null, delegate { RestoreFromTray(); });
+                menu.Items.Add("Mostrar / Ocultar Mini HUD", null, delegate { Dispatcher.Invoke((Action)delegate { ToggleHudOverlay(); }); });
+                menu.Items.Add("Executar Super Boost", null, delegate { Dispatcher.Invoke((Action)delegate { ExecuteFullBoost(false); }); });
+                menu.Items.Add("Verificar Atualizações", null, delegate { Dispatcher.Invoke((Action)delegate { RestoreFromTray(); SwitchView(7); CheckForUpdatesAsync(); }); });
+                menu.Items.Add(new System.Windows.Forms.ToolStripSeparator());
+                menu.Items.Add("Sair", null, delegate { ExitApplication(); });
+                trayIcon.ContextMenuStrip = menu;
+
+                trayIcon.DoubleClick += delegate { RestoreFromTray(); };
+
+                this.Closing += delegate(object s, System.ComponentModel.CancelEventArgs e) {
+                    if (!forceExit && appSettings != null && appSettings.MinimizeToTray)
+                    {
+                        e.Cancel = true;
+                        this.Hide();
+                        if (!trayTipShown)
+                        {
+                            trayTipShown = true;
+                            ShowTrayBalloon("Framex ativo na bandeja", "Monitorando jogos para Auto-Boost e alertas térmicos.", System.Windows.Forms.ToolTipIcon.Info);
+                        }
+                    }
+                    else
+                    {
+                        DisposeTray();
+                    }
+                };
+            }
+            catch { }
+        }
+
+        private void RestoreFromTray()
+        {
+            Dispatcher.Invoke((Action)delegate {
+                this.Show();
+                if (this.WindowState == WindowState.Minimized) this.WindowState = WindowState.Normal;
+                this.Activate();
+                this.Focus();
+            });
+        }
+
+        private void ExitApplication()
+        {
+            Dispatcher.Invoke((Action)delegate {
+                forceExit = true;
+                try { if (hudWindow != null) { hudWindow.Close(); hudWindow = null; } } catch { }
+                DisposeTray();
+                this.Close();
+                Application.Current.Shutdown();
+            });
+        }
+
+        private void ToggleHudOverlay()
+        {
+            try
+            {
+                if (hudWindow == null || !hudWindow.IsLoaded)
+                {
+                    hudWindow = new HudOverlayWindow(
+                        delegate { ExecuteFullBoost(false); },
+                        delegate { RestoreFromTray(); },
+                        delegate { UpdateHudButtonState(false); }
+                    );
+                    hudWindow.Show();
+                    UpdateHudButtonState(true);
+                    UpdateMetrics();
+                }
+                else if (hudWindow.Visibility == Visibility.Visible)
+                {
+                    hudWindow.Hide();
+                    UpdateHudButtonState(false);
+                }
+                else
+                {
+                    hudWindow.Show();
+                    UpdateHudButtonState(true);
+                    UpdateMetrics();
+                }
+            }
+            catch { }
+        }
+
+        private void UpdateHudButtonState(bool active)
+        {
+            if (btnToggleHud == null) return;
+            btnToggleHud.Foreground = active ? SwissPalette.BrushPrimaryBg : SwissPalette.BrushAccent;
+            btnToggleHud.Background = active ? SwissPalette.BrushAccent : SwissPalette.BrushAccentTint;
+        }
+
+        private void DisposeTray()
+        {
+            try
+            {
+                if (trayIcon != null)
+                {
+                    trayIcon.Visible = false;
+                    trayIcon.Dispose();
+                    trayIcon = null;
+                }
+            }
+            catch { }
+        }
+
+        private void ShowTrayBalloon(string title, string msg, System.Windows.Forms.ToolTipIcon icon)
+        {
+            try
+            {
+                if (trayIcon != null)
+                {
+                    trayIcon.BalloonTipTitle = title;
+                    trayIcon.BalloonTipText = msg;
+                    trayIcon.BalloonTipIcon = icon;
+                    trayIcon.ShowBalloonTip(3500);
+                }
+            }
+            catch { }
+        }
+
+        private void CheckAutoBoostGames(Process[] allProcs)
+        {
+            if (appSettings == null || !appSettings.AutoBoostOnGameLaunch) return;
+
+            Process detected = null;
+            foreach (Process p in allProcs)
+            {
+                try
+                {
+                    foreach (string g in WatchedGameProcesses)
+                    {
+                        if (p.ProcessName.Equals(g, StringComparison.OrdinalIgnoreCase))
+                        {
+                            detected = p;
+                            break;
+                        }
+                    }
+                    if (detected != null) break;
+                }
+                catch { }
+            }
+
+            if (detected != null && activeAutoBoostGame == null)
+            {
+                activeAutoBoostGame = detected.ProcessName;
+                try { detected.PriorityClass = ProcessPriorityClass.AboveNormal; } catch { }
+                ExecuteFullBoost(false);
+                ShowTrayBalloon("Auto-Boost Ativado", string.Format("Jogo detectado ({0}): RAM liberada, DNS renovado e prioridade elevada.", activeAutoBoostGame), System.Windows.Forms.ToolTipIcon.Info);
+            }
+            else if (detected == null && activeAutoBoostGame != null)
+            {
+                string ended = activeAutoBoostGame;
+                activeAutoBoostGame = null;
+                ShowToast("Partida Encerrada", ended + " fechado. Auto-Boost pronto para o próximo jogo.", true);
+            }
+        }
+
+        private void CheckThermalAlerts(LiveTelemetrySample sample)
+        {
+            if (sample == null || appSettings == null || appSettings.ThermalAlertThresholdC <= 0) return;
+            if ((DateTime.UtcNow - lastThermalAlertUtc).TotalSeconds < 60) return;
+
+            int limit = appSettings.ThermalAlertThresholdC;
+            if (sample.CpuTempC >= limit || sample.GpuTempC >= limit)
+            {
+                lastThermalAlertUtc = DateTime.UtcNow;
+                string target = (sample.CpuTempC >= limit && sample.GpuTempC >= limit)
+                    ? string.Format("CPU ({0:F0}°C) e GPU ({1:F0}°C)", sample.CpuTempC, sample.GpuTempC)
+                    : (sample.CpuTempC >= limit
+                        ? string.Format("CPU ({0:F0}°C)", sample.CpuTempC)
+                        : string.Format("GPU ({0:F0}°C)", sample.GpuTempC));
+                string msg = string.Format("Temperatura acima do limite de {0}°C: {1}. Verifique ventilação/curva de fans.", limit, target);
+                ShowToast("ALERTA TÉRMICO", msg, false);
+                ShowTrayBalloon("Alerta Térmico — Framex", msg, System.Windows.Forms.ToolTipIcon.Warning);
+            }
+        }
+
+        // ================= DARK-FIRST MINIMALISM + SWISS STYLE GLOBAL STYLES =================
+        private void ApplySwissThemeStyles()
         {
             try
             {
                 string xaml = "<ResourceDictionary xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\" xmlns:x=\"http://schemas.microsoft.com/winfx/2006/xaml\">"
-                    // Ultra-thin Liquid Glass ScrollBar
+                    // Precision 4px Neon ScrollBar
                     + "<Style TargetType=\"ScrollBar\">"
-                    + "  <Setter Property=\"Width\" Value=\"6\"/>"
+                    + "  <Setter Property=\"Width\" Value=\"4\"/>"
                     + "  <Setter Property=\"Background\" Value=\"Transparent\"/>"
                     + "  <Setter Property=\"Template\">"
                     + "    <Setter.Value>"
@@ -297,10 +538,10 @@ namespace GameBoosterPro
                     + "              <Thumb>"
                     + "                <Thumb.Template>"
                     + "                  <ControlTemplate TargetType=\"Thumb\">"
-                    + "                    <Border Name=\"thumbBorder\" Background=\"#55BFBFBF\" CornerRadius=\"3\"/>"
+                    + "                    <Border Name=\"thumbBorder\" Background=\"#1D4239\" CornerRadius=\"0\"/>"
                     + "                    <ControlTemplate.Triggers>"
                     + "                      <Trigger Property=\"IsMouseOver\" Value=\"true\">"
-                    + "                        <Setter TargetName=\"thumbBorder\" Property=\"Background\" Value=\"#AAF2F2F2\"/>"
+                    + "                        <Setter TargetName=\"thumbBorder\" Property=\"Background\" Value=\"#00E599\"/>"
                     + "                      </Trigger>"
                     + "                    </ControlTemplate.Triggers>"
                     + "                  </ControlTemplate>"
@@ -313,24 +554,24 @@ namespace GameBoosterPro
                     + "    </Setter.Value>"
                     + "  </Setter>"
                     + "</Style>"
-                    // Apple iOS / macOS Liquid Glass Toggle Switch for all CheckBoxes
+                    // Neon.com Precision Rectangular Toggle Switch
                     + "<Style TargetType=\"CheckBox\">"
                     + "  <Setter Property=\"Cursor\" Value=\"Hand\"/>"
-                    + "  <Setter Property=\"Foreground\" Value=\"#F2F2F2\"/>"
+                    + "  <Setter Property=\"Foreground\" Value=\"#EEF6F3\"/>"
                     + "  <Setter Property=\"Template\">"
                     + "    <Setter.Value>"
                     + "      <ControlTemplate TargetType=\"CheckBox\">"
                     + "        <StackPanel Orientation=\"Horizontal\" VerticalAlignment=\"Center\" Background=\"Transparent\">"
-                    + "          <Border Name=\"track\" Width=\"36\" Height=\"20\" CornerRadius=\"10\" Background=\"#66404040\" BorderBrush=\"#55BFBFBF\" BorderThickness=\"1\" VerticalAlignment=\"Center\">"
-                    + "            <Border Name=\"knob\" Width=\"14\" Height=\"14\" CornerRadius=\"7\" Background=\"#BFBFBF\" HorizontalAlignment=\"Left\" VerticalAlignment=\"Center\" Margin=\"2,0,2,0\"/>"
+                    + "          <Border Name=\"track\" Width=\"34\" Height=\"18\" CornerRadius=\"1\" Background=\"#051612\" BorderBrush=\"#1D4239\" BorderThickness=\"1\" VerticalAlignment=\"Center\">"
+                    + "            <Border Name=\"knob\" Width=\"12\" Height=\"12\" CornerRadius=\"1\" Background=\"#5F7E75\" HorizontalAlignment=\"Left\" VerticalAlignment=\"Center\" Margin=\"2,0,2,0\"/>"
                     + "          </Border>"
                     + "          <ContentPresenter Name=\"cp\" Margin=\"10,0,0,0\" VerticalAlignment=\"Center\" RecognizesAccessKey=\"True\"/>"
                     + "        </StackPanel>"
                     + "        <ControlTemplate.Triggers>"
                     + "          <Trigger Property=\"IsChecked\" Value=\"true\">"
-                    + "            <Setter TargetName=\"track\" Property=\"Background\" Value=\"#F2F2F2\"/>"
-                    + "            <Setter TargetName=\"track\" Property=\"BorderBrush\" Value=\"#F2F2F2\"/>"
-                    + "            <Setter TargetName=\"knob\" Property=\"Background\" Value=\"#000000\"/>"
+                    + "            <Setter TargetName=\"track\" Property=\"Background\" Value=\"#00E599\"/>"
+                    + "            <Setter TargetName=\"track\" Property=\"BorderBrush\" Value=\"#00E599\"/>"
+                    + "            <Setter TargetName=\"knob\" Property=\"Background\" Value=\"#000F0C\"/>"
                     + "            <Setter TargetName=\"knob\" Property=\"HorizontalAlignment\" Value=\"Right\"/>"
                     + "          </Trigger>"
                     + "          <Trigger Property=\"Content\" Value=\"{x:Null}\">"
@@ -341,14 +582,14 @@ namespace GameBoosterPro
                     + "    </Setter.Value>"
                     + "  </Setter>"
                     + "</Style>"
-                    // Apple Minimalist Pill ProgressBar
+                    // Swiss Flat Instrument ProgressBar
                     + "<Style TargetType=\"ProgressBar\">"
                     + "  <Setter Property=\"Template\">"
                     + "    <Setter.Value>"
                     + "      <ControlTemplate TargetType=\"ProgressBar\">"
                     + "        <Grid>"
-                    + "          <Border Name=\"PART_Track\" Background=\"{TemplateBinding Background}\" CornerRadius=\"3\"/>"
-                    + "          <Border Name=\"PART_Indicator\" Background=\"{TemplateBinding Foreground}\" CornerRadius=\"3\" HorizontalAlignment=\"Left\"/>"
+                    + "          <Border Name=\"PART_Track\" Background=\"{TemplateBinding Background}\" CornerRadius=\"0\"/>"
+                    + "          <Border Name=\"PART_Indicator\" Background=\"{TemplateBinding Foreground}\" CornerRadius=\"0\" HorizontalAlignment=\"Left\"/>"
                     + "        </Grid>"
                     + "      </ControlTemplate>"
                     + "    </Setter.Value>"
@@ -364,11 +605,11 @@ namespace GameBoosterPro
 
         private void InitializeComponent()
         {
-            this.Title = "PC Booster Pro";
-            this.Width = 1140;
-            this.Height = 760;
-            this.MinWidth = 980;
-            this.MinHeight = 660;
+            this.Title = "Framex";
+            this.Width = 1160;
+            this.Height = 810;
+            this.MinWidth = 1000;
+            this.MinHeight = 720;
             this.WindowStartupLocation = WindowStartupLocation.CenterScreen;
             this.WindowStyle = WindowStyle.None;
             this.AllowsTransparency = true;
@@ -380,22 +621,18 @@ namespace GameBoosterPro
                 bool isMax = (this.WindowState == WindowState.Maximized);
                 if (rootBorder != null)
                 {
-                    rootBorder.CornerRadius = isMax ? new CornerRadius(0) : new CornerRadius(22);
+                    rootBorder.CornerRadius = new CornerRadius(0);
                     rootBorder.BorderThickness = isMax ? new Thickness(0) : new Thickness(1);
-                }
-                if (sideBorder != null)
-                {
-                    sideBorder.CornerRadius = isMax ? new CornerRadius(0) : new CornerRadius(18);
                 }
             };
 
-            // Outer Obsidian Liquid Glass Shell (94% opaque #000000 with 22px Apple rounding & specular rim)
+            // Outer Swiss Dark-first Shell (#000F0C matte canvas, razor-sharp 1px grid frame)
             rootBorder = new Border
             {
-                Background = new SolidColorBrush(Color.FromArgb(240, 0, 0, 0)),
-                BorderBrush = ApplePalette.GlassSpecularBorder(true),
+                Background = SwissPalette.BrushPrimaryBg,
+                BorderBrush = SwissPalette.BrushBorderStrong,
                 BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(22),
+                CornerRadius = new CornerRadius(0),
                 ClipToBounds = true
             };
 
@@ -403,162 +640,143 @@ namespace GameBoosterPro
                 HandleWindowDrag(s, e, false);
             };
 
-            // Layered container: Ambient Liquid Light Orbs (monochrome) + Main UI Grid
-            Grid shellStack = new Grid();
-
-            // Subtle ambient monochrome refraction glows behind the frosted glass cards
-            Canvas ambientCanvas = new Canvas { IsHitTestVisible = false, ClipToBounds = true };
-
-            RadialGradientBrush orbTopLeft = new RadialGradientBrush();
-            orbTopLeft.GradientStops.Add(new GradientStop(Color.FromArgb(42, 242, 242, 242), 0.0));
-            orbTopLeft.GradientStops.Add(new GradientStop(Color.FromArgb(14, 191, 191, 191), 0.45));
-            orbTopLeft.GradientStops.Add(new GradientStop(Color.FromArgb(0, 0, 0, 0), 1.0));
-            Ellipse e1 = new Ellipse { Width = 540, Height = 540, Fill = orbTopLeft };
-            Canvas.SetLeft(e1, -140);
-            Canvas.SetTop(e1, -180);
-
-            RadialGradientBrush orbBottomRight = new RadialGradientBrush();
-            orbBottomRight.GradientStops.Add(new GradientStop(Color.FromArgb(55, 64, 64, 64), 0.0));
-            orbBottomRight.GradientStops.Add(new GradientStop(Color.FromArgb(20, 140, 140, 140), 0.45));
-            orbBottomRight.GradientStops.Add(new GradientStop(Color.FromArgb(0, 0, 0, 0), 1.0));
-            Ellipse e2 = new Ellipse { Width = 620, Height = 620, Fill = orbBottomRight };
-            Canvas.SetLeft(e2, 560);
-            Canvas.SetTop(e2, 300);
-
-            RadialGradientBrush orbTopRight = new RadialGradientBrush();
-            orbTopRight.GradientStops.Add(new GradientStop(Color.FromArgb(28, 191, 191, 191), 0.0));
-            orbTopRight.GradientStops.Add(new GradientStop(Color.FromArgb(0, 0, 0, 0), 1.0));
-            Ellipse e3 = new Ellipse { Width = 420, Height = 420, Fill = orbTopRight };
-            Canvas.SetLeft(e3, 760);
-            Canvas.SetTop(e3, -120);
-
-            ambientCanvas.Children.Add(e1);
-            ambientCanvas.Children.Add(e2);
-            ambientCanvas.Children.Add(e3);
-            shellStack.Children.Add(ambientCanvas);
-
-            Grid mainGrid = new Grid { Margin = new Thickness(10) };
-            mainGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(232) });
+            Grid mainGrid = new Grid();
+            mainGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(236) });
             mainGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
-            // ================= FLOATING LIQUID GLASS SIDEBAR (macOS Tahoe Style) =================
+            // ================= SWISS ARCHITECTURAL SIDEBAR =================
             sideBorder = new Border
             {
-                Background = ApplePalette.GlassSurface(92, 56),
-                BorderBrush = ApplePalette.GlassSpecularBorder(false),
-                BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(18),
-                Margin = new Thickness(0, 0, 12, 0)
+                Background = SwissPalette.BrushPrimaryBg,
+                BorderBrush = SwissPalette.BrushBorderHairline,
+                BorderThickness = new Thickness(0, 0, 1, 0),
+                CornerRadius = new CornerRadius(0)
             };
 
             Grid sideGrid = new Grid();
-            sideGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(96) });
+            sideGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(88) });
             sideGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
-            sideGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(142) });
+            sideGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(146) });
 
-            // Minimalist Apple Brand Header (draggable)
-            StackPanel logoPanel = new StackPanel
+            // Swiss Brand Header (draggable)
+            Border logoContainer = new Border
             {
-                Orientation = Orientation.Vertical,
-                HorizontalAlignment = HorizontalAlignment.Stretch,
-                VerticalAlignment = VerticalAlignment.Center,
+                BorderBrush = SwissPalette.BrushBorderHairline,
+                BorderThickness = new Thickness(0, 0, 0, 1),
                 Background = Brushes.Transparent,
-                Margin = new Thickness(16, 12, 16, 0)
+                Padding = new Thickness(18, 0, 18, 0)
             };
-            logoPanel.MouseLeftButtonDown += delegate(object s, MouseButtonEventArgs e) {
+            logoContainer.MouseLeftButtonDown += delegate(object s, MouseButtonEventArgs e) {
                 HandleWindowDrag(s, e, true);
             };
 
             StackPanel brandRow = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center };
-            Border logoGlassBadge = new Border
+            Border logoBadge = new Border
             {
-                Width = 36,
-                Height = 36,
-                CornerRadius = new CornerRadius(11),
-                Background = ApplePalette.BrushWhite,
-                Margin = new Thickness(0, 0, 11, 0)
+                Width = 34,
+                Height = 34,
+                CornerRadius = new CornerRadius(0),
+                Background = SwissPalette.BrushAccent,
+                Margin = new Thickness(0, 0, 12, 0)
             };
-            logoGlassBadge.Child = CreateLucideIcon(
+            logoBadge.Child = CreateLucideIcon(
                 "M13 2L3 14h9l-1 8 10-12h-9l1-8z",
-                ApplePalette.Black,
-                18,
+                SwissPalette.PrimaryBg,
+                17,
                 2.2
             );
 
             StackPanel brandTexts = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
             brandTexts.Children.Add(new TextBlock
             {
-                Text = "PC Booster",
+                Text = "FRAMEX",
                 FontSize = 16,
-                FontWeight = FontWeights.SemiBold,
-                Foreground = ApplePalette.BrushWhite
+                FontWeight = FontWeights.Bold,
+                Foreground = SwissPalette.BrushTextPrimary
             });
             brandTexts.Children.Add(new TextBlock
             {
-                Text = "Pro Studio 2.0",
-                FontSize = 10.5,
-                Foreground = ApplePalette.BrushGray
+                Text = "FPS & TELEMETRY // 2.0",
+                FontFamily = SwissPalette.FontMono,
+                FontSize = 9,
+                Foreground = SwissPalette.BrushAccent
             });
 
-            brandRow.Children.Add(logoGlassBadge);
+            brandRow.Children.Add(logoBadge);
             brandRow.Children.Add(brandTexts);
-            logoPanel.Children.Add(brandRow);
+            logoContainer.Child = brandRow;
 
-            // Hairline glass divider
-            Border sepTop = new Border { Height = 1, Background = new SolidColorBrush(Color.FromArgb(35, 242, 242, 242)), Margin = new Thickness(0, 16, 0, 0) };
-            logoPanel.Children.Add(sepTop);
+            Grid.SetRow(logoContainer, 0);
+            sideGrid.Children.Add(logoContainer);
 
-            Grid.SetRow(logoPanel, 0);
-            sideGrid.Children.Add(logoPanel);
-
-            // Sidebar Nav Pills
-            StackPanel navPanel = new StackPanel { Margin = new Thickness(10, 6, 10, 0) };
+            // Swiss Indexed Navigation Rail
+            StackPanel navPanel = new StackPanel { Margin = new Thickness(0, 12, 0, 0) };
 
             string[] navItems = new string[] {
-                "Visão Geral|M3 3h7v9H3z M14 3h7v5h-7z M14 12h7v9h-7z M3 16h7v5H3z",
-                "Windows|M12 2L2 7l10 5 10-5-10-5z M2 17l10 5 10-5 M2 12l10 5 10-5",
-                "Jogos|M6 12h4 M8 10v4 M15 13h.01 M18 11h.01 M2 12a10 10 0 0 0 20 0c0-4.42-3-8-8-8H10c-5 0-8 3.58-8 8z",
-                "CS2 Pro|M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M12 2v4 M12 18v4 M2 12h4 M18 12h4",
-                "Limpeza|M3 6h18 M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6 M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2",
-                "Hardware|M4 4h16v16H4z M9 9h6v6H9z M9 1v3 M15 1v3 M9 20v3 M15 20v3 M20 9h3 M20 15h3 M1 9h3 M1 15h3",
-                "Processos|M22 12h-4l-3 9L9 3l-3 9H2",
-                "Ajustes|M4 21v-7 M4 10V3 M12 21v-9 M12 8V3 M20 21v-5 M20 12V3 M1 14h6 M9 8h6 M17 16h6"
+                "01|Visão Geral|M3 3h7v9H3z M14 3h7v5h-7z M14 12h7v9h-7z M3 16h7v5H3z",
+                "02|Windows|M12 2L2 7l10 5 10-5-10-5z M2 17l10 5 10-5 M2 12l10 5 10-5",
+                "03|Jogos|M6 12h4 M8 10v4 M15 13h.01 M18 11h.01 M2 12a10 10 0 0 0 20 0c0-4.42-3-8-8-8H10c-5 0-8 3.58-8 8z",
+                "04|Limpeza|M3 6h18 M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6 M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2",
+                "05|Hardware|M4 4h16v16H4z M9 9h6v6H9z M9 1v3 M15 1v3 M9 20v3 M15 20v3 M20 9h3 M20 15h3 M1 9h3 M1 15h3",
+                "06|Processos|M22 12h-4l-3 9L9 3l-3 9H2",
+                "07|Monitor|M3 3v18h18 M7 14l4-4 3 3 5-6",
+                "08|Ajustes|M4 21v-7 M4 10V3 M12 21v-9 M12 8V3 M20 21v-5 M20 12V3 M1 14h6 M9 8h6 M17 16h6"
             };
 
             for (int i = 0; i < navItems.Length; i++)
             {
                 int viewIdx = i;
                 string[] parts = navItems[i].Split('|');
-                string text = parts[0];
-                string pathData = parts[1];
+                string idxCode = parts[0];
+                string text = parts[1];
+                string pathData = parts[2];
 
                 Border itemBorder = new Border
                 {
-                    Height = 38,
-                    CornerRadius = new CornerRadius(11),
-                    Margin = new Thickness(0, 2, 0, 2),
+                    Height = 35,
+                    CornerRadius = new CornerRadius(0),
+                    Margin = new Thickness(0, 1, 0, 1),
                     Cursor = Cursors.Hand,
                     Background = Brushes.Transparent,
-                    BorderThickness = new Thickness(1),
+                    BorderThickness = new Thickness(3, 0, 0, 0),
                     BorderBrush = Brushes.Transparent
                 };
 
-                StackPanel row = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) };
+                Grid row = new Grid { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(15, 0, 14, 0) };
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(24) });
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(24) });
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+
+                TextBlock tbIdx = new TextBlock
+                {
+                    Text = idxCode,
+                    FontFamily = SwissPalette.FontMono,
+                    FontSize = 10,
+                    Foreground = (i == 0) ? SwissPalette.BrushAccent : SwissPalette.BrushTextMuted,
+                    VerticalAlignment = VerticalAlignment.Center
+                };
+                Grid.SetColumn(tbIdx, 0);
+
                 System.Windows.Shapes.Path icon = CreateLucideIcon(
                     pathData,
-                    (i == 0) ? ApplePalette.Black : ApplePalette.Silver,
-                    15,
-                    1.9
+                    (i == 0) ? SwissPalette.Accent : SwissPalette.TextSecondary,
+                    14,
+                    1.8
                 );
-                icon.Margin = new Thickness(0, 0, 11, 0);
+                icon.HorizontalAlignment = HorizontalAlignment.Left;
+                Grid.SetColumn(icon, 1);
 
                 TextBlock tb = new TextBlock
                 {
                     Text = text,
-                    Foreground = (i == 0) ? ApplePalette.BrushBlack : ApplePalette.BrushSilver,
+                    Foreground = (i == 0) ? SwissPalette.BrushTextPrimary : SwissPalette.BrushTextSecondary,
                     FontSize = 12.5,
-                    FontWeight = (i == 0) ? FontWeights.SemiBold : FontWeights.Normal
+                    FontWeight = (i == 0) ? FontWeights.SemiBold : FontWeights.Normal,
+                    VerticalAlignment = VerticalAlignment.Center
                 };
+                Grid.SetColumn(tb, 2);
+
+                row.Children.Add(tbIdx);
                 row.Children.Add(icon);
                 row.Children.Add(tb);
                 itemBorder.Child = row;
@@ -570,7 +788,7 @@ namespace GameBoosterPro
 
                 itemBorder.MouseEnter += delegate(object s, MouseEventArgs e) {
                     if (currentViewIndex != viewIdx)
-                        ((Border)s).Background = new SolidColorBrush(Color.FromArgb(42, 242, 242, 242));
+                        ((Border)s).Background = SwissPalette.BrushSurface;
                 };
                 itemBorder.MouseLeave += delegate(object s, MouseEventArgs e) {
                     if (currentViewIndex != viewIdx)
@@ -584,34 +802,40 @@ namespace GameBoosterPro
             Grid.SetRow(navPanel, 1);
             sideGrid.Children.Add(navPanel);
 
-            // Bottom Minimalist Liquid Glass Action Pod
+            // Bottom Neon Action Module
             Border promoCard = new Border
             {
-                Background = ApplePalette.GlassSurfaceLight(),
-                BorderBrush = ApplePalette.GlassSpecularBorder(false),
-                BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(14),
-                Margin = new Thickness(10, 0, 10, 10),
-                Padding = new Thickness(12)
+                Background = SwissPalette.BrushSurface,
+                BorderBrush = SwissPalette.BrushBorderHairline,
+                BorderThickness = new Thickness(0, 1, 0, 0),
+                CornerRadius = new CornerRadius(0),
+                Padding = new Thickness(16, 14, 16, 14)
             };
             StackPanel promoStack = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-            promoStack.Children.Add(new TextBlock
+            StackPanel promoHead = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            System.Windows.Shapes.Path promoIco = CreateLucideIcon("M13 2L3 14h9l-1 8 10-12h-9l1-8z", SwissPalette.Accent, 12, 2.0);
+            promoIco.Margin = new Thickness(0, 0, 6, 0);
+            promoHead.Children.Add(promoIco);
+            promoHead.Children.Add(new TextBlock
             {
-                Text = "Modo Competitivo",
-                FontWeight = FontWeights.SemiBold,
-                FontSize = 12,
-                Foreground = ApplePalette.BrushWhite
+                Text = "MODO COMPETITIVO",
+                FontFamily = SwissPalette.FontMono,
+                FontWeight = FontWeights.Bold,
+                FontSize = 10,
+                Foreground = SwissPalette.BrushAccent,
+                VerticalAlignment = VerticalAlignment.Center
             });
+            promoStack.Children.Add(promoHead);
             promoStack.Children.Add(new TextBlock
             {
                 Text = "Otimiza RAM, DNS e inicia o CS2 com prioridade.",
-                FontSize = 10,
-                Foreground = ApplePalette.BrushSilver,
+                FontSize = 10.5,
+                Foreground = SwissPalette.BrushTextSecondary,
                 TextWrapping = TextWrapping.Wrap,
-                Margin = new Thickness(0, 3, 0, 10)
+                Margin = new Thickness(0, 5, 0, 12)
             });
 
-            Button btnPromo = CreatePrimaryAppleButton("Iniciar CS2", 32, delegate {
+            Button btnPromo = CreatePrimarySwissButton("INICIAR CS2", 34, delegate {
                 ExecuteFullBoost(true);
             });
             promoStack.Children.Add(btnPromo);
@@ -624,90 +848,131 @@ namespace GameBoosterPro
             Grid.SetColumn(sideBorder, 0);
             mainGrid.Children.Add(sideBorder);
 
-            // ================= RIGHT CONTENT AREA =================
-            Grid contentWrapper = new Grid { Margin = new Thickness(4, 2, 6, 4) };
-            contentWrapper.RowDefinitions.Add(new RowDefinition { Height = new GridLength(40) }); // Top Bar
+            // ================= RIGHT CONTENT AREA (NEON.COM ARCHITECTURAL GRID) =================
+            Grid contentWrapper = new Grid { Background = SwissPalette.CreateGridBrush(32, 22, true) };
+            contentWrapper.RowDefinitions.Add(new RowDefinition { Height = new GridLength(44) }); // Top Bar
             contentWrapper.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) }); // Views
-            contentWrapper.RowDefinitions.Add(new RowDefinition { Height = new GridLength(26) }); // Footer Bar
+            contentWrapper.RowDefinitions.Add(new RowDefinition { Height = new GridLength(30) }); // Footer Bar
 
-            // --- APPLE MINIMALIST TOP BAR ---
+            // Subtle Neon.com top-edge emerald glow over the grid
+            Rectangle topNeonGlow = new Rectangle
+            {
+                Height = 140,
+                VerticalAlignment = VerticalAlignment.Top,
+                IsHitTestVisible = false,
+                Fill = new LinearGradientBrush(Color.FromArgb(24, 0, 229, 153), Color.FromArgb(0, 0, 229, 153), 90.0)
+            };
+            Grid.SetRowSpan(topNeonGlow, 2);
+            contentWrapper.Children.Add(topNeonGlow);
+
+            // --- NEON / SWISS TOP BAR ---
+            Border topBarBorder = new Border
+            {
+                Background = new SolidColorBrush(Color.FromArgb(228, 0, 15, 12)),
+                BorderBrush = SwissPalette.BrushBorderHairline,
+                BorderThickness = new Thickness(0, 0, 0, 1),
+                Padding = new Thickness(20, 0, 12, 0)
+            };
             Grid topBar = new Grid { Background = Brushes.Transparent };
             topBar.MouseLeftButtonDown += delegate(object s, MouseButtonEventArgs e) {
                 HandleWindowDrag(s, e, true);
             };
 
-            // Status Pill (Apple frosted capsule)
-            Border statusCapsule = new Border
+            // Neon.com Status Pill Badge
+            Border statusBadge = new Border
             {
-                Background = ApplePalette.GlassSurface(85, 55),
-                BorderBrush = ApplePalette.GlassSpecularBorder(false),
+                Background = SwissPalette.BrushAccentTint,
+                BorderBrush = SwissPalette.BrushAccentBorder,
                 BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(12),
+                CornerRadius = new CornerRadius(2),
                 Padding = new Thickness(10, 4, 12, 4),
                 HorizontalAlignment = HorizontalAlignment.Left,
                 VerticalAlignment = VerticalAlignment.Center
             };
             StackPanel statusInner = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-            dotTopStatus = new Ellipse { Width = 7, Height = 7, Fill = ApplePalette.BrushWhite, Margin = new Thickness(0, 0, 7, 0) };
+            dotTopStatus = new Rectangle { Width = 6, Height = 6, Fill = SwissPalette.BrushAccent, Margin = new Thickness(0, 0, 8, 0) };
             txtTopStatus = new TextBlock
             {
-                Text = SystemEngine.IsAdministrator() ? "Sistema Otimizado • Admin" : "Sistema Otimizado",
-                Foreground = ApplePalette.BrushWhite,
-                FontSize = 11,
-                FontWeight = FontWeights.Medium
+                Text = SystemEngine.IsAdministrator() ? "SISTEMA OTIMIZADO // ADMIN" : "SISTEMA OTIMIZADO",
+                FontFamily = SwissPalette.FontMono,
+                Foreground = SwissPalette.BrushAccent,
+                FontSize = 10,
+                FontWeight = FontWeights.Bold
             };
             statusInner.Children.Add(dotTopStatus);
             statusInner.Children.Add(txtTopStatus);
-            statusCapsule.Child = statusInner;
-            topBar.Children.Add(statusCapsule);
+            statusBadge.Child = statusInner;
+            topBar.Children.Add(statusBadge);
 
-            // Minimalist Apple Glass Window Controls Capsule
-            Border winCtrlPill = new Border
+            // Top-right Controls: Mini HUD Toggle + Lucide Window Controls (minus, square, x)
+            StackPanel winControls = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
+
+            btnToggleHud = new Button
             {
-                Background = ApplePalette.GlassSurface(80, 50),
-                BorderBrush = ApplePalette.GlassSpecularBorder(false),
-                BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(13),
-                Padding = new Thickness(4, 2, 4, 2),
-                HorizontalAlignment = HorizontalAlignment.Right,
-                VerticalAlignment = VerticalAlignment.Center
+                Content = "HUD",
+                Height = 24,
+                Foreground = SwissPalette.BrushAccent,
+                Background = SwissPalette.BrushAccentTint,
+                FontFamily = SwissPalette.FontMono,
+                FontWeight = FontWeights.Bold,
+                FontSize = 9.5,
+                Cursor = Cursors.Hand,
+                BorderThickness = new Thickness(0),
+                Margin = new Thickness(0, 0, 10, 0),
+                ToolTip = "Mostrar / Ocultar Mini HUD flutuante (Always-on-Top)"
             };
-            StackPanel winControls = new StackPanel { Orientation = Orientation.Horizontal };
-            winControls.Children.Add(CreateWinButton("—", delegate { this.WindowState = WindowState.Minimized; }));
-            winControls.Children.Add(CreateWinButton("▢", delegate { ToggleMaximizeRestore(); }));
-            winControls.Children.Add(CreateWinButton("✕", delegate { this.Close(); }));
-            winCtrlPill.Child = winControls;
-            topBar.Children.Add(winCtrlPill);
+            ControlTemplate hudTpl = new ControlTemplate(typeof(Button));
+            FrameworkElementFactory hudBd = new FrameworkElementFactory(typeof(Border));
+            hudBd.Name = "bd";
+            hudBd.SetValue(Border.CornerRadiusProperty, new CornerRadius(2));
+            hudBd.SetValue(Border.BackgroundProperty, new TemplateBindingExtension(Button.BackgroundProperty));
+            hudBd.SetValue(Border.BorderBrushProperty, SwissPalette.BrushAccentBorder);
+            hudBd.SetValue(Border.BorderThicknessProperty, new Thickness(1));
+            hudBd.SetValue(Border.PaddingProperty, new Thickness(9, 0, 9, 0));
+            FrameworkElementFactory hudCp = new FrameworkElementFactory(typeof(ContentPresenter));
+            hudCp.SetValue(ContentPresenter.HorizontalAlignmentProperty, HorizontalAlignment.Center);
+            hudCp.SetValue(ContentPresenter.VerticalAlignmentProperty, VerticalAlignment.Center);
+            hudBd.AppendChild(hudCp);
+            hudTpl.VisualTree = hudBd;
+            btnToggleHud.Template = hudTpl;
+            btnToggleHud.Click += delegate { ToggleHudOverlay(); };
+            winControls.Children.Add(btnToggleHud);
 
-            Grid.SetRow(topBar, 0);
-            contentWrapper.Children.Add(topBar);
+            winControls.Children.Add(CreateWinButton("M5 12h14", delegate { this.WindowState = WindowState.Minimized; }));
+            winControls.Children.Add(CreateWinButton("M4 4h16v16H4z", delegate { ToggleMaximizeRestore(); }));
+            winControls.Children.Add(CreateWinButton("M18 6L6 18 M6 6l12 12", delegate { this.Close(); }));
+            topBar.Children.Add(winControls);
+
+            topBarBorder.Child = topBar;
+            Grid.SetRow(topBarBorder, 0);
+            contentWrapper.Children.Add(topBarBorder);
 
             // Views Container
-            Grid viewsContainer = new Grid { Margin = new Thickness(0, 4, 0, 0) };
+            Grid viewsContainer = new Grid { Margin = new Thickness(20, 16, 20, 14) };
             Grid.SetRow(viewsContainer, 1);
             contentWrapper.Children.Add(viewsContainer);
 
             viewsContainer.Children.Add(BuildView0_Dashboard());
             viewsContainer.Children.Add(BuildView1_WindowsOptimizer());
             viewsContainer.Children.Add(BuildView2_GameOptimizer());
-            viewsContainer.Children.Add(BuildView3_Cs2ProConfig());
             viewsContainer.Children.Add(BuildView4_DeepClean());
             viewsContainer.Children.Add(BuildView5_HardwareBoost());
             viewsContainer.Children.Add(BuildView6_ProcessesStartup());
-            viewsContainer.Children.Add(BuildView7_Settings());
+            viewsContainer.Children.Add(BuildView7_HardwareMonitor());
+            viewsContainer.Children.Add(BuildView8_Settings());
 
-            // Dynamic Island Liquid Glass Toast
+            // Swiss Precision Toast Notification
             toastTranslate = new TranslateTransform(0, -35);
             toastBorder = new Border
             {
-                Background = new SolidColorBrush(Color.FromArgb(242, 20, 20, 20)),
-                BorderBrush = ApplePalette.GlassSpecularBorder(true),
-                BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(20),
-                Padding = new Thickness(18, 10, 20, 10),
+                Background = SwissPalette.BrushSurface,
+                BorderBrush = SwissPalette.BrushAccent,
+                BorderThickness = new Thickness(3, 1, 1, 1),
+                CornerRadius = new CornerRadius(0),
+                Padding = new Thickness(16, 10, 20, 10),
                 HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Top,
-                Margin = new Thickness(0, 6, 0, 0),
+                Margin = new Thickness(0, 8, 0, 0),
                 Opacity = 0.0,
                 Visibility = Visibility.Collapsed,
                 RenderTransform = toastTranslate,
@@ -715,12 +980,12 @@ namespace GameBoosterPro
             };
 
             StackPanel toastStack = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-            Border toastDotWrap = new Border { Width = 24, Height = 24, CornerRadius = new CornerRadius(12), Background = ApplePalette.BrushWhite, Margin = new Thickness(0, 0, 11, 0) };
-            toastDotWrap.Child = CreateLucideIcon("M20 6L9 17l-5-5", ApplePalette.Black, 13, 2.4);
+            Border toastDotWrap = new Border { Width = 22, Height = 22, CornerRadius = new CornerRadius(0), Background = SwissPalette.BrushAccent, Margin = new Thickness(0, 0, 12, 0) };
+            toastDotWrap.Child = CreateLucideIcon("M20 6L9 17l-5-5", SwissPalette.PrimaryBg, 12, 2.5);
 
             StackPanel toastTexts = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-            txtToastTitle = new TextBlock { Text = "Concluído", FontWeight = FontWeights.SemiBold, FontSize = 12, Foreground = ApplePalette.BrushWhite };
-            txtToastMsg = new TextBlock { Text = "Ação finalizada.", FontSize = 11, Foreground = ApplePalette.BrushSilver };
+            txtToastTitle = new TextBlock { Text = "CONCLUÍDO", FontFamily = SwissPalette.FontMono, FontWeight = FontWeights.Bold, FontSize = 11, Foreground = SwissPalette.BrushTextPrimary };
+            txtToastMsg = new TextBlock { Text = "Ação finalizada.", FontSize = 11, Foreground = SwissPalette.BrushTextSecondary };
             toastTexts.Children.Add(txtToastTitle);
             toastTexts.Children.Add(txtToastMsg);
             toastStack.Children.Add(toastDotWrap);
@@ -731,16 +996,24 @@ namespace GameBoosterPro
             Panel.SetZIndex(toastBorder, 999);
             contentWrapper.Children.Add(toastBorder);
 
-            // Minimalist Footer
-            Grid footer = new Grid { Margin = new Thickness(4, 4, 4, 0) };
+            // Swiss Minimalist Footer
+            Border footerBorder = new Border
+            {
+                Background = SwissPalette.BrushPrimaryBg,
+                BorderBrush = SwissPalette.BrushBorderHairline,
+                BorderThickness = new Thickness(0, 1, 0, 0),
+                Padding = new Thickness(20, 0, 20, 0)
+            };
+            Grid footer = new Grid();
             footer.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            footer.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(150) });
+            footer.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(190) });
 
             txtFooterTime = new TextBlock
             {
-                Text = string.Format("Última verificação às {0}", DateTime.Now.ToString("HH:mm")),
-                FontSize = 10.5,
-                Foreground = ApplePalette.BrushGray,
+                Text = string.Format("ÚLTIMA VERIFICAÇÃO // {0}", DateTime.Now.ToString("HH:mm")),
+                FontFamily = SwissPalette.FontMono,
+                FontSize = 9.5,
+                Foreground = SwissPalette.BrushTextMuted,
                 VerticalAlignment = VerticalAlignment.Center
             };
             Grid.SetColumn(txtFooterTime, 0);
@@ -748,9 +1021,10 @@ namespace GameBoosterPro
 
             TextBlock footRight = new TextBlock
             {
-                Text = "v2.0 Liquid Glass  ↻",
-                FontSize = 10.5,
-                Foreground = ApplePalette.BrushGray,
+                Text = "NEON GRID 2.0  ↻",
+                FontFamily = SwissPalette.FontMono,
+                FontSize = 9.5,
+                Foreground = SwissPalette.BrushAccent,
                 HorizontalAlignment = HorizontalAlignment.Right,
                 VerticalAlignment = VerticalAlignment.Center,
                 Cursor = Cursors.Hand
@@ -764,14 +1038,14 @@ namespace GameBoosterPro
             Grid.SetColumn(footRight, 1);
             footer.Children.Add(footRight);
 
-            Grid.SetRow(footer, 2);
-            contentWrapper.Children.Add(footer);
+            footerBorder.Child = footer;
+            Grid.SetRow(footerBorder, 2);
+            contentWrapper.Children.Add(footerBorder);
 
             Grid.SetColumn(contentWrapper, 1);
             mainGrid.Children.Add(contentWrapper);
 
-            shellStack.Children.Add(mainGrid);
-            rootBorder.Child = shellStack;
+            rootBorder.Child = mainGrid;
             this.Content = rootBorder;
 
             SwitchView(0);
@@ -783,24 +1057,27 @@ namespace GameBoosterPro
             currentViewIndex = targetIndex;
             for (int i = 0; i < navBorders.Count; i++)
             {
-                StackPanel sp = (StackPanel)navBorders[i].Child;
-                System.Windows.Shapes.Path ico = (System.Windows.Shapes.Path)sp.Children[0];
-                TextBlock tb = (TextBlock)sp.Children[1];
+                Grid row = (Grid)navBorders[i].Child;
+                TextBlock tbIdx = (TextBlock)row.Children[0];
+                System.Windows.Shapes.Path ico = (System.Windows.Shapes.Path)row.Children[1];
+                TextBlock tb = (TextBlock)row.Children[2];
 
                 if (i == targetIndex)
                 {
-                    navBorders[i].Background = ApplePalette.BrushWhite;
-                    navBorders[i].BorderBrush = ApplePalette.BrushWhite;
-                    ico.Stroke = ApplePalette.BrushBlack;
-                    tb.Foreground = ApplePalette.BrushBlack;
+                    navBorders[i].Background = SwissPalette.BrushSurfaceAlt;
+                    navBorders[i].BorderBrush = SwissPalette.BrushAccent;
+                    tbIdx.Foreground = SwissPalette.BrushAccent;
+                    ico.Stroke = SwissPalette.BrushAccent;
+                    tb.Foreground = SwissPalette.BrushTextPrimary;
                     tb.FontWeight = FontWeights.SemiBold;
                 }
                 else
                 {
                     navBorders[i].Background = Brushes.Transparent;
                     navBorders[i].BorderBrush = Brushes.Transparent;
-                    ico.Stroke = ApplePalette.BrushSilver;
-                    tb.Foreground = ApplePalette.BrushSilver;
+                    tbIdx.Foreground = SwissPalette.BrushTextMuted;
+                    ico.Stroke = SwissPalette.BrushTextSecondary;
+                    tb.Foreground = SwissPalette.BrushTextSecondary;
                     tb.FontWeight = FontWeights.Normal;
                 }
             }
@@ -811,9 +1088,10 @@ namespace GameBoosterPro
             }
 
             if (targetIndex == 1) RefreshWinOptimizerStatus();
-            else if (targetIndex == 2) { RefreshWinOptimizerStatus(); LoadDetectedGamesList(); }
-            else if (targetIndex == 5) RefreshHardwareView();
-            else if (targetIndex == 6) { if (procSubTab == 0) LoadProcessesFullList(); else LoadStartupFullList(); }
+            else if (targetIndex == 2) { RefreshWinOptimizerStatus(); LoadDetectedGamesList(); RefreshCs2HardwareRecommendations(); }
+            else if (targetIndex == 4) RefreshHardwareView();
+            else if (targetIndex == 5) { if (procSubTab == 0) LoadProcessesFullList(); else LoadStartupFullList(); }
+            else if (targetIndex == 6) UpdateMetrics();
         }
 
         // ================= DYNAMIC ISLAND TOAST =================
@@ -843,51 +1121,52 @@ namespace GameBoosterPro
             toastTimer.Start();
         }
 
-        // ================= VIEW 0: VISÃO GERAL (APPLE LIQUID GLASS DASHBOARD) =================
+        // ================= VIEW 0: VISÃO GERAL (NEON GRID DASHBOARD) =================
         private Grid BuildView0_Dashboard()
         {
             Grid dash = new Grid();
-            dash.RowDefinitions.Add(new RowDefinition { Height = new GridLength(196) });
-            dash.RowDefinitions.Add(new RowDefinition { Height = new GridLength(68) });
+            dash.RowDefinitions.Add(new RowDefinition { Height = new GridLength(278) });
+            dash.RowDefinitions.Add(new RowDefinition { Height = new GridLength(66) });
             dash.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
             dash.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
 
             // ROW 1: HEALTH RING & 4 METRICS
-            Grid row1Grid = new Grid { Margin = new Thickness(0, 2, 0, 10) };
-            row1Grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(280) });
+            Grid row1Grid = new Grid { Margin = new Thickness(0, 0, 0, 12) };
+            row1Grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(272) });
             row1Grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
             Border cardGauge = CreateModernCard(true);
-            cardGauge.Margin = new Thickness(0, 0, 10, 0);
+            cardGauge.Background = new SolidColorBrush(Color.FromArgb(240, 5, 22, 18));
+            cardGauge.Margin = new Thickness(0, 0, 12, 0);
 
-            Grid gaugeGrid = new Grid();
+            Grid gaugeGrid = new Grid { Background = SwissPalette.CreateGridBrush(24, 18, false) };
             Canvas gaugeCanvas = new Canvas { Width = 166, Height = 166, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
 
             System.Windows.Shapes.Path trackPath = new System.Windows.Shapes.Path
             {
                 Data = CreateArcGeometry(83, 83, 66, 135, 405),
-                Stroke = new SolidColorBrush(Color.FromArgb(140, 64, 64, 64)),
-                StrokeThickness = 10,
-                StrokeStartLineCap = PenLineCap.Round,
-                StrokeEndLineCap = PenLineCap.Round
+                Stroke = SwissPalette.BrushBorderHairline,
+                StrokeThickness = 8,
+                StrokeStartLineCap = PenLineCap.Flat,
+                StrokeEndLineCap = PenLineCap.Flat
             };
             gaugeCanvas.Children.Add(trackPath);
 
             arcProgress = new System.Windows.Shapes.Path
             {
                 Data = CreateArcGeometry(83, 83, 66, 135, 394),
-                Stroke = new LinearGradientBrush(ApplePalette.White, ApplePalette.Silver, 45.0),
-                StrokeThickness = 10,
-                StrokeStartLineCap = PenLineCap.Round,
-                StrokeEndLineCap = PenLineCap.Round
+                Stroke = SwissPalette.BrushAccent,
+                StrokeThickness = 8,
+                StrokeStartLineCap = PenLineCap.Flat,
+                StrokeEndLineCap = PenLineCap.Flat
             };
             gaugeCanvas.Children.Add(arcProgress);
 
             StackPanel centerGauge = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 6, 0, 0) };
-            txtScorePercent = new TextBlock { Text = "94%", FontSize = 36, FontWeight = FontWeights.Light, Foreground = ApplePalette.BrushWhite, TextAlignment = TextAlignment.Center };
+            txtScorePercent = new TextBlock { Text = "94%", FontFamily = SwissPalette.FontMono, FontSize = 36, FontWeight = FontWeights.Bold, Foreground = SwissPalette.BrushTextPrimary, TextAlignment = TextAlignment.Center };
             centerGauge.Children.Add(txtScorePercent);
-            centerGauge.Children.Add(new TextBlock { Text = "SAÚDE DO SISTEMA", FontSize = 9, FontWeight = FontWeights.SemiBold, Foreground = ApplePalette.BrushGray, TextAlignment = TextAlignment.Center, Margin = new Thickness(0, -2, 0, 2) });
-            txtScoreStatus = new TextBlock { Text = "Excelente", FontSize = 11.5, FontWeight = FontWeights.Medium, Foreground = ApplePalette.BrushSilver, TextAlignment = TextAlignment.Center };
+            centerGauge.Children.Add(new TextBlock { Text = "SAÚDE DO SISTEMA", FontFamily = SwissPalette.FontMono, FontSize = 8.5, FontWeight = FontWeights.SemiBold, Foreground = SwissPalette.BrushTextMuted, TextAlignment = TextAlignment.Center, Margin = new Thickness(0, 0, 0, 3) });
+            txtScoreStatus = new TextBlock { Text = "Excelente", FontFamily = SwissPalette.FontMono, FontSize = 11, FontWeight = FontWeights.Bold, Foreground = SwissPalette.BrushAccent, TextAlignment = TextAlignment.Center };
             centerGauge.Children.Add(txtScoreStatus);
 
             gaugeGrid.Children.Add(gaugeCanvas);
@@ -896,39 +1175,39 @@ namespace GameBoosterPro
             Grid.SetColumn(cardGauge, 0);
             row1Grid.Children.Add(cardGauge);
 
-            // 4 Metric Glass Tiles
+            // 4 Metric Neon Instrument Tiles (Generous spacing + Timeline graphs for CPU/GPU + Progress bars for RAM/Disk)
             Border cardNumbers = CreateModernCard(false);
-            Grid numbersGrid = new Grid { Margin = new Thickness(14, 12, 14, 12) };
-            numbersGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(22) });
+            Grid numbersGrid = new Grid { Margin = new Thickness(16, 14, 16, 14) };
+            numbersGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(24) });
             numbersGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
 
-            numbersGrid.Children.Add(new TextBlock { Text = "Telemetria em Tempo Real", FontWeight = FontWeights.SemiBold, FontSize = 12.5, Foreground = ApplePalette.BrushWhite, VerticalAlignment = VerticalAlignment.Center });
+            numbersGrid.Children.Add(CreateSectionHeader("M22 12h-4l-3 9L9 3l-3 9H2", "TELEMETRIA EM TEMPO REAL"));
 
-            Grid subCardGrid = new Grid { Margin = new Thickness(0, 6, 0, 0) };
+            Grid subCardGrid = new Grid { Margin = new Thickness(0, 10, 0, 0) };
             subCardGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             subCardGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             subCardGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
             subCardGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
 
-            Border bCpu = CreateMetricSubCard("CPU", "M4 4h16v16H4z M9 9h6v6H9z", out txtCpuVal, "12%", out sparkCpu, ApplePalette.White);
-            bCpu.Margin = new Thickness(0, 0, 6, 6);
+            Border bCpu = CreateTimelineMetricCard("CPU", "M4 4h16v16H4z M9 9h6v6H9z", out txtCpuVal, "12%", out txtCpuSub, "Detectando CPU...", out txtCpuDetail, "Uso em tempo real", out canvasCpuMini, out pathCpuMiniLine, out pathCpuMiniArea, SwissPalette.Accent);
+            bCpu.Margin = new Thickness(0, 0, 8, 8);
             Grid.SetRow(bCpu, 0); Grid.SetColumn(bCpu, 0);
             subCardGrid.Children.Add(bCpu);
 
-            Border bRam = CreateMetricSubCard("Memória RAM", "M6 2v20 M18 2v20 M2 6h20 M2 18h20", out txtRamVal, "36%", out sparkRam, ApplePalette.Silver);
-            bRam.Margin = new Thickness(4, 0, 0, 6);
+            Border bRam = CreateProgressMetricCard("MEMÓRIA RAM", "M6 2v20 M18 2v20 M2 6h20 M2 18h20", out txtRamVal, "36%", out txtRamSub, "Detectando RAM...", out txtRamDetail, "-- / -- GB", out pbRamDash, SwissPalette.Accent);
+            bRam.Margin = new Thickness(4, 0, 0, 8);
             Grid.SetRow(bRam, 0); Grid.SetColumn(bRam, 1);
             subCardGrid.Children.Add(bRam);
 
-            Border bDisk = CreateMetricSubCard("Disco C:", "M22 12H2 M5.45 5.11L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6", out txtDiskVal, "68%", out sparkDisk, ApplePalette.Silver);
-            bDisk.Margin = new Thickness(0, 4, 6, 0);
+            Border bDisk = CreateProgressMetricCard("DISCO C:", "M22 12H2 M5.45 5.11L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6", out txtDiskVal, "68%", out txtDiskSub, "Detectando disco...", out txtDiskDetail, "-- / -- GB", out pbDiskDash, SwissPalette.Accent);
+            bDisk.Margin = new Thickness(0, 4, 8, 0);
             Grid.SetRow(bDisk, 1); Grid.SetColumn(bDisk, 0);
             subCardGrid.Children.Add(bDisk);
 
-            Border bTemp = CreateMetricSubCard("Processos", "M22 12h-4l-3 9L9 3l-3 9H2", out txtTempVal, "140", out sparkTemp, ApplePalette.Gray);
-            bTemp.Margin = new Thickness(4, 4, 0, 0);
-            Grid.SetRow(bTemp, 1); Grid.SetColumn(bTemp, 1);
-            subCardGrid.Children.Add(bTemp);
+            Border bGpu = CreateTimelineMetricCard("GPU", "M2 3h20v14H2z M8 21h8 M12 17v4", out txtTempVal, "0%", out txtGpuSub, "Detectando GPU...", out txtGpuDetail, "VRAM -- / --", out canvasGpuMini, out pathGpuMiniLine, out pathGpuMiniArea, SwissPalette.Accent);
+            bGpu.Margin = new Thickness(4, 4, 0, 0);
+            Grid.SetRow(bGpu, 1); Grid.SetColumn(bGpu, 1);
+            subCardGrid.Children.Add(bGpu);
 
             Grid.SetRow(subCardGrid, 1);
             numbersGrid.Children.Add(subCardGrid);
@@ -939,53 +1218,53 @@ namespace GameBoosterPro
             Grid.SetRow(row1Grid, 0);
             dash.Children.Add(row1Grid);
 
-            // ROW 2: APPLE LIQUID GLASS HERO BOOST BAR
+            // ROW 2: SWISS SIGNAL HERO BOOST BAR (#00FF00 on #000F0C)
             bannerOpt = new Border
             {
-                Background = ApplePalette.BrushWhite,
-                BorderBrush = ApplePalette.BrushWhite,
+                Background = SwissPalette.BrushAccent,
+                BorderBrush = SwissPalette.BrushAccent,
                 BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(16),
-                Height = 58,
-                Margin = new Thickness(0, 0, 0, 10),
+                CornerRadius = new CornerRadius(0),
+                Height = 56,
+                Margin = new Thickness(0, 0, 0, 12),
                 Cursor = Cursors.Hand
             };
-            bannerOpt.MouseEnter += delegate { bannerOpt.Opacity = 0.93; };
-            bannerOpt.MouseLeave += delegate { bannerOpt.Opacity = 1.0; };
+            bannerOpt.MouseEnter += delegate { bannerOpt.Background = SwissPalette.BrushAccentHover; };
+            bannerOpt.MouseLeave += delegate { bannerOpt.Background = SwissPalette.BrushAccent; };
             bannerOpt.MouseLeftButtonDown += delegate(object s, MouseButtonEventArgs e) {
                 e.Handled = true;
                 ExecuteFullBoost(false);
             };
 
-            Grid bannerGrid = new Grid { Margin = new Thickness(18, 0, 18, 0) };
-            bannerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(40) });
+            Grid bannerGrid = new Grid { Margin = new Thickness(16, 0, 16, 0) };
+            bannerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(42) });
             bannerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             bannerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(36) });
 
-            Border boltBadge = new Border { Width = 32, Height = 32, CornerRadius = new CornerRadius(10), Background = ApplePalette.BrushBlack, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center };
-            boltBadge.Child = CreateLucideIcon("M13 2L3 14h9l-1 8 10-12h-9l1-8z", ApplePalette.White, 16, 2.2);
+            Border boltBadge = new Border { Width = 32, Height = 32, CornerRadius = new CornerRadius(0), Background = SwissPalette.BrushPrimaryBg, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center };
+            boltBadge.Child = CreateLucideIcon("M13 2L3 14h9l-1 8 10-12h-9l1-8z", SwissPalette.Accent, 16, 2.2);
             Grid.SetColumn(boltBadge, 0);
             bannerGrid.Children.Add(boltBadge);
 
             StackPanel bannerTexts = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-            tbBannerTitle = new TextBlock { Text = "Otimizar Agora", FontSize = 15.5, FontWeight = FontWeights.SemiBold, Foreground = ApplePalette.BrushBlack };
-            tbBannerSub = new TextBlock { Text = "Libera memória RAM, limpa cache DNS, encerra apps pesados e ativa energia máxima", FontSize = 11, Foreground = ApplePalette.BrushGraphite };
+            tbBannerTitle = new TextBlock { Text = "OTIMIZAR AGORA", FontSize = 14.5, FontWeight = FontWeights.Bold, Foreground = SwissPalette.BrushPrimaryBg };
+            tbBannerSub = new TextBlock { Text = "Libera memória RAM, limpa cache DNS, encerra apps pesados e ativa energia máxima", FontSize = 11, FontWeight = FontWeights.Medium, Foreground = SwissPalette.BrushPrimaryBg };
             bannerTexts.Children.Add(tbBannerTitle);
             bannerTexts.Children.Add(tbBannerSub);
             Grid.SetColumn(bannerTexts, 1);
             bannerGrid.Children.Add(bannerTexts);
 
-            Border arrowCircle = new Border { Width = 30, Height = 30, CornerRadius = new CornerRadius(15), Background = new SolidColorBrush(Color.FromArgb(24, 0, 0, 0)), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
-            arrowCircle.Child = CreateLucideIcon("M9 18l6-6-6-6", ApplePalette.Black, 13, 2.4);
-            Grid.SetColumn(arrowCircle, 2);
-            bannerGrid.Children.Add(arrowCircle);
+            Border arrowBox = new Border { Width = 30, Height = 30, CornerRadius = new CornerRadius(0), Background = SwissPalette.BrushPrimaryBg, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
+            arrowBox.Child = CreateLucideIcon("M9 18l6-6-6-6", SwissPalette.Accent, 13, 2.4);
+            Grid.SetColumn(arrowBox, 2);
+            bannerGrid.Children.Add(arrowBox);
 
             bannerOpt.Child = bannerGrid;
             Grid.SetRow(bannerOpt, 1);
             dash.Children.Add(bannerOpt);
 
             // ROW 3: DEEP CLEAN & TOP PROCESSES
-            Grid row3Grid = new Grid { Margin = new Thickness(0, 0, 0, 10) };
+            Grid row3Grid = new Grid { Margin = new Thickness(0, 0, 0, 12) };
             row3Grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             row3Grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
@@ -997,8 +1276,8 @@ namespace GameBoosterPro
             cleanGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(22) });
             cleanGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
 
-            cleanGrid.Children.Add(new TextBlock { Text = "Armazenamento & Caches", FontWeight = FontWeights.SemiBold, FontSize = 12.5, Foreground = ApplePalette.BrushWhite });
-            TextBlock tbCleanDesc = new TextBlock { Text = "Temporários, shaders AMD/NVIDIA/DirectX e resíduos órfãos.", FontSize = 10.5, Foreground = ApplePalette.BrushGray };
+            cleanGrid.Children.Add(CreateSectionHeader("M22 12H2 M5.45 5.11L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6", "ARMAZENAMENTO & CACHES"));
+            TextBlock tbCleanDesc = new TextBlock { Text = "Temporários, shaders AMD/NVIDIA/DirectX e resíduos órfãos.", FontSize = 10.5, Foreground = SwissPalette.BrushTextSecondary };
             Grid.SetRow(tbCleanDesc, 1);
             cleanGrid.Children.Add(tbCleanDesc);
 
@@ -1007,13 +1286,13 @@ namespace GameBoosterPro
             cleanLower.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
             StackPanel cleanStat = new StackPanel();
-            txtCleanSize = new TextBlock { Text = "Analisando...", FontSize = 24, FontWeight = FontWeights.Light, Foreground = ApplePalette.BrushWhite };
+            txtCleanSize = new TextBlock { Text = "Analisando...", FontFamily = SwissPalette.FontMono, FontSize = 23, FontWeight = FontWeights.Bold, Foreground = SwissPalette.BrushTextPrimary };
             cleanStat.Children.Add(txtCleanSize);
-            cleanStat.Children.Add(new TextBlock { Text = "recuperáveis agora", FontSize = 10.5, Foreground = ApplePalette.BrushGray });
+            cleanStat.Children.Add(new TextBlock { Text = "recuperáveis agora", FontSize = 10.5, Foreground = SwissPalette.BrushTextMuted });
             Grid.SetColumn(cleanStat, 0);
             cleanLower.Children.Add(cleanStat);
 
-            btnCleanFiles = CreateGlassButton("Limpar ›", 32, delegate { SwitchView(4); }, true);
+            btnCleanFiles = CreateSecondarySwissButton("LIMPAR ›", 32, delegate { SwitchView(3); }, true);
             btnCleanFiles.VerticalAlignment = VerticalAlignment.Bottom;
             Grid.SetColumn(btnCleanFiles, 1);
             cleanLower.Children.Add(btnCleanFiles);
@@ -1033,13 +1312,13 @@ namespace GameBoosterPro
             procGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
             procGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(18) });
 
-            procGrid.Children.Add(new TextBlock { Text = "Maior Consumo de Memória", FontWeight = FontWeights.SemiBold, FontSize = 12.5, Foreground = ApplePalette.BrushWhite });
+            procGrid.Children.Add(CreateSectionHeader("M12 2L2 7l10 5 10-5-10-5z M2 17l10 5 10-5 M2 12l10 5 10-5", "MAIOR CONSUMO DE MEMÓRIA"));
             panelProcessesDash = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
             Grid.SetRow(panelProcessesDash, 1);
             procGrid.Children.Add(panelProcessesDash);
 
-            TextBlock linkProcs = new TextBlock { Text = "Gerenciar Processos ›", Foreground = ApplePalette.BrushSilver, FontSize = 10.5, FontWeight = FontWeights.Medium, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Cursor = Cursors.Hand };
-            linkProcs.MouseLeftButtonDown += delegate(object s, MouseButtonEventArgs e) { e.Handled = true; SwitchView(6); };
+            TextBlock linkProcs = new TextBlock { Text = "GERENCIAR PROCESSOS ›", FontFamily = SwissPalette.FontMono, Foreground = SwissPalette.BrushAccent, FontSize = 10, FontWeight = FontWeights.Bold, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Cursor = Cursors.Hand };
+            linkProcs.MouseLeftButtonDown += delegate(object s, MouseButtonEventArgs e) { e.Handled = true; SwitchView(5); };
             Grid.SetRow(linkProcs, 2);
             procGrid.Children.Add(linkProcs);
 
@@ -1050,7 +1329,7 @@ namespace GameBoosterPro
             Grid.SetRow(row3Grid, 2);
             dash.Children.Add(row3Grid);
 
-            // ROW 4: MONOCHROME WAVE CHART & INSIGHTS
+            // ROW 4: SWISS TELEMETRY CHART & INSIGHTS
             Grid row4Grid = new Grid();
             row4Grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             row4Grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -1066,21 +1345,21 @@ namespace GameBoosterPro
             histHeader.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             histHeader.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-            histHeader.Children.Add(new TextBlock { Text = "Atividade CPU & RAM", FontWeight = FontWeights.SemiBold, FontSize = 12.5, Foreground = ApplePalette.BrushWhite, VerticalAlignment = VerticalAlignment.Center });
+            histHeader.Children.Add(CreateSectionHeader("M22 12h-4l-3 9L9 3l-3 9H2", "ATIVIDADE CPU & RAM"));
 
             StackPanel legendStack = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-            legendStack.Children.Add(new Ellipse { Width = 6, Height = 6, Fill = ApplePalette.BrushWhite, Margin = new Thickness(0, 0, 5, 0) });
-            legendStack.Children.Add(new TextBlock { Text = "CPU", Foreground = ApplePalette.BrushSilver, FontSize = 10, Margin = new Thickness(0, 0, 10, 0) });
-            legendStack.Children.Add(new Ellipse { Width = 6, Height = 6, Fill = ApplePalette.BrushGray, Margin = new Thickness(0, 0, 5, 0) });
-            legendStack.Children.Add(new TextBlock { Text = "RAM", Foreground = ApplePalette.BrushGray, FontSize = 10, Margin = new Thickness(0, 0, 10, 0) });
+            legendStack.Children.Add(new Rectangle { Width = 6, Height = 6, Fill = SwissPalette.BrushAccent, Margin = new Thickness(0, 0, 5, 0) });
+            legendStack.Children.Add(new TextBlock { Text = "CPU", FontFamily = SwissPalette.FontMono, Foreground = SwissPalette.BrushTextPrimary, FontSize = 9.5, Margin = new Thickness(0, 0, 10, 0) });
+            legendStack.Children.Add(new Rectangle { Width = 6, Height = 6, Fill = SwissPalette.BrushTextSecondary, Margin = new Thickness(0, 0, 5, 0) });
+            legendStack.Children.Add(new TextBlock { Text = "RAM", FontFamily = SwissPalette.FontMono, Foreground = SwissPalette.BrushTextSecondary, FontSize = 9.5, Margin = new Thickness(0, 0, 10, 0) });
 
-            Border pillTime = new Border { Background = ApplePalette.GlassSurface(85, 50), BorderBrush = ApplePalette.GlassSpecularBorder(false), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8), Padding = new Thickness(8, 2, 8, 2), Cursor = Cursors.Hand };
-            txtTimePill = new TextBlock { Text = "Ao Vivo", FontSize = 9.5, Foreground = ApplePalette.BrushSilver };
+            Border pillTime = new Border { Background = SwissPalette.BrushSurfaceAlt, BorderBrush = SwissPalette.BrushBorderStrong, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(0), Padding = new Thickness(8, 2, 8, 2), Cursor = Cursors.Hand };
+            txtTimePill = new TextBlock { Text = "AO VIVO", FontFamily = SwissPalette.FontMono, FontSize = 9, Foreground = SwissPalette.BrushAccent };
             pillTime.Child = txtTimePill;
             pillTime.MouseLeftButtonDown += delegate(object s, MouseButtonEventArgs e) {
                 e.Handled = true;
                 timeRangeMode = (timeRangeMode + 1) % 2;
-                txtTimePill.Text = timeRangeMode == 0 ? "Ao Vivo" : "Recente";
+                txtTimePill.Text = timeRangeMode == 0 ? "AO VIVO" : "RECENTE";
                 RedrawHistoryChart();
             };
             legendStack.Children.Add(pillTime);
@@ -1090,11 +1369,11 @@ namespace GameBoosterPro
             Grid.SetRow(histHeader, 0);
             histGrid.Children.Add(histHeader);
 
-            canvasHistory = new Canvas { ClipToBounds = true, Margin = new Thickness(0, 8, 0, 0) };
-            pathHistoryRamArea = new System.Windows.Shapes.Path { Fill = new LinearGradientBrush(Color.FromArgb(45, 140, 140, 140), Color.FromArgb(0, 140, 140, 140), 90.0) };
-            pathHistoryCpuArea = new System.Windows.Shapes.Path { Fill = new LinearGradientBrush(Color.FromArgb(55, 242, 242, 242), Color.FromArgb(0, 242, 242, 242), 90.0) };
-            pathHistoryRamLine = new System.Windows.Shapes.Path { Stroke = ApplePalette.BrushGray, StrokeThickness = 1.6 };
-            pathHistoryCpuLine = new System.Windows.Shapes.Path { Stroke = ApplePalette.BrushWhite, StrokeThickness = 2.0 };
+            canvasHistory = new Canvas { ClipToBounds = true, Margin = new Thickness(0, 8, 0, 0), Background = SwissPalette.CreateGridBrush(28, 22, false) };
+            pathHistoryRamArea = new System.Windows.Shapes.Path { Fill = new LinearGradientBrush(Color.FromArgb(30, 143, 168, 160), Color.FromArgb(0, 143, 168, 160), 90.0) };
+            pathHistoryCpuArea = new System.Windows.Shapes.Path { Fill = new LinearGradientBrush(Color.FromArgb(46, 0, 229, 153), Color.FromArgb(0, 0, 229, 153), 90.0) };
+            pathHistoryRamLine = new System.Windows.Shapes.Path { Stroke = SwissPalette.BrushTextSecondary, StrokeThickness = 1.5 };
+            pathHistoryCpuLine = new System.Windows.Shapes.Path { Stroke = SwissPalette.BrushAccent, StrokeThickness = 2.0 };
 
             canvasHistory.Children.Add(pathHistoryRamArea);
             canvasHistory.Children.Add(pathHistoryRamLine);
@@ -1117,18 +1396,18 @@ namespace GameBoosterPro
             tipGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
             tipGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(20) });
 
-            tipGrid.Children.Add(new TextBlock { Text = "Recomendações do Setup", FontWeight = FontWeights.SemiBold, FontSize = 12.5, Foreground = ApplePalette.BrushWhite });
+            tipGrid.Children.Add(CreateSectionHeader("M12 2v4 M12 18v4 M4.93 4.93l2.83 2.83 M16.24 16.24l2.83 2.83 M2 12h4 M18 12h4 M4.93 19.07l2.83-2.83 M16.24 7.76l2.83-2.83", "RECOMENDAÇÕES DO SETUP"));
 
             Border tipBox = new Border
             {
-                Background = new SolidColorBrush(Color.FromArgb(55, 0, 0, 0)),
-                BorderBrush = new SolidColorBrush(Color.FromArgb(45, 191, 191, 191)),
-                BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(12),
+                Background = SwissPalette.BrushPrimaryBg,
+                BorderBrush = SwissPalette.BrushAccent,
+                BorderThickness = new Thickness(2, 0, 0, 0),
+                CornerRadius = new CornerRadius(0),
                 Padding = new Thickness(13, 10, 13, 10),
                 VerticalAlignment = VerticalAlignment.Center
             };
-            txtTipMsg = new TextBlock { Text = tipsList[0], Foreground = ApplePalette.BrushSilver, FontSize = 11.5, TextWrapping = TextWrapping.Wrap };
+            txtTipMsg = new TextBlock { Text = tipsList[0], Foreground = SwissPalette.BrushTextPrimary, FontSize = 11.5, TextWrapping = TextWrapping.Wrap };
             tipBox.Child = txtTipMsg;
             Grid.SetRow(tipBox, 1);
             tipGrid.Children.Add(tipBox);
@@ -1137,12 +1416,12 @@ namespace GameBoosterPro
             tipFoot.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             tipFoot.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-            TextBlock linkCs2 = new TextBlock { Text = "Configurar CS2 ›", Foreground = ApplePalette.BrushWhite, FontSize = 10.5, FontWeight = FontWeights.Medium, VerticalAlignment = VerticalAlignment.Bottom, Cursor = Cursors.Hand };
-            linkCs2.MouseLeftButtonDown += delegate(object s, MouseButtonEventArgs e) { e.Handled = true; SwitchView(3); };
+            TextBlock linkCs2 = new TextBlock { Text = "CONFIGURAR CS2 ›", FontFamily = SwissPalette.FontMono, Foreground = SwissPalette.BrushAccent, FontSize = 10, FontWeight = FontWeights.Bold, VerticalAlignment = VerticalAlignment.Bottom, Cursor = Cursors.Hand };
+            linkCs2.MouseLeftButtonDown += delegate(object s, MouseButtonEventArgs e) { e.Handled = true; SwitchView(2); SwitchGamesSubTab(2); };
             Grid.SetColumn(linkCs2, 0);
             tipFoot.Children.Add(linkCs2);
 
-            TextBlock linkTips = new TextBlock { Text = "Próxima dica ›", Foreground = ApplePalette.BrushGray, FontSize = 10.5, FontWeight = FontWeights.Medium, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Cursor = Cursors.Hand };
+            TextBlock linkTips = new TextBlock { Text = "PRÓXIMA DICA ›", FontFamily = SwissPalette.FontMono, Foreground = SwissPalette.BrushTextSecondary, FontSize = 10, FontWeight = FontWeights.Medium, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Cursor = Cursors.Hand };
             linkTips.MouseLeftButtonDown += delegate(object s, MouseButtonEventArgs e) {
                 e.Handled = true;
                 tipIndex = (tipIndex + 1) % tipsList.Length;
@@ -1164,8 +1443,43 @@ namespace GameBoosterPro
             return dash;
         }
 
-        // ================= APPLE LIQUID GLASS UI HELPERS =================
-        private static System.Windows.Shapes.Path CreateLucideIcon(string pathData, Color color, double size, double strokeWidth = 1.9)
+        // ================= NEON / SWISS UI HELPERS =================
+        private static StackPanel CreateSectionHeader(string lucidePath, string title)
+        {
+            StackPanel sp = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            System.Windows.Shapes.Path ico = CreateLucideIcon(lucidePath, SwissPalette.Accent, 13, 1.8);
+            ico.Margin = new Thickness(0, 0, 7, 0);
+            sp.Children.Add(ico);
+            sp.Children.Add(new TextBlock
+            {
+                Text = title,
+                FontFamily = SwissPalette.FontMono,
+                FontWeight = FontWeights.Bold,
+                FontSize = 10.5,
+                Foreground = SwissPalette.BrushTextMuted,
+                VerticalAlignment = VerticalAlignment.Center
+            });
+            return sp;
+        }
+
+        private static Border CreateLucideIconBadge(string lucidePath, bool accentHighlight)
+        {
+            Border b = new Border
+            {
+                Width = 30,
+                Height = 30,
+                CornerRadius = new CornerRadius(2),
+                Background = accentHighlight ? SwissPalette.BrushAccentTint : SwissPalette.BrushSurfaceAlt,
+                BorderBrush = accentHighlight ? SwissPalette.BrushAccentBorder : SwissPalette.BrushBorderHairline,
+                BorderThickness = new Thickness(1),
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(0, 0, 12, 0)
+            };
+            b.Child = CreateLucideIcon(lucidePath, SwissPalette.Accent, 14, 1.8);
+            return b;
+        }
+
+        private static System.Windows.Shapes.Path CreateLucideIcon(string pathData, Color color, double size, double strokeWidth = 1.8)
         {
             return new System.Windows.Shapes.Path
             {
@@ -1187,38 +1501,36 @@ namespace GameBoosterPro
         {
             return new Border
             {
-                Background = elevated ? ApplePalette.GlassSurfaceLight() : ApplePalette.GlassSurface(86, 52),
-                BorderBrush = ApplePalette.GlassSpecularBorder(elevated),
+                Background = elevated ? new SolidColorBrush(Color.FromArgb(242, 10, 31, 26)) : new SolidColorBrush(Color.FromArgb(238, 5, 22, 18)),
+                BorderBrush = elevated ? SwissPalette.BrushBorderStrong : SwissPalette.BrushBorderHairline,
                 BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(16)
+                CornerRadius = new CornerRadius(2)
             };
         }
 
-        private Border CreateGlassRowBorder()
+        private Border CreateSwissRowBorder()
         {
             return new Border
             {
-                Background = new SolidColorBrush(Color.FromArgb(62, 64, 64, 64)),
-                BorderBrush = new SolidColorBrush(Color.FromArgb(42, 191, 191, 191)),
+                Background = new SolidColorBrush(Color.FromArgb(230, 0, 15, 12)),
+                BorderBrush = SwissPalette.BrushBorderHairline,
                 BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(12),
+                CornerRadius = new CornerRadius(2),
                 Padding = new Thickness(14, 10, 14, 10),
                 Margin = new Thickness(0, 3, 6, 4)
             };
         }
 
-        private Button CreateWinButton(string txt, RoutedEventHandler handler)
+        private Button CreateWinButton(string lucidePath, RoutedEventHandler handler)
         {
             Button btn = new Button
             {
-                Content = txt,
-                Width = 26,
-                Height = 22,
+                Content = CreateLucideIcon(lucidePath, SwissPalette.TextSecondary, 11, 1.9),
+                Width = 32,
+                Height = 26,
                 Background = Brushes.Transparent,
-                Foreground = ApplePalette.BrushSilver,
+                Foreground = SwissPalette.BrushTextSecondary,
                 BorderThickness = new Thickness(0),
-                FontWeight = FontWeights.Medium,
-                FontSize = 10.5,
                 Cursor = Cursors.Hand,
                 Margin = new Thickness(1, 0, 1, 0)
             };
@@ -1226,7 +1538,7 @@ namespace GameBoosterPro
             ControlTemplate tpl = new ControlTemplate(typeof(Button));
             FrameworkElementFactory bd = new FrameworkElementFactory(typeof(Border));
             bd.Name = "bd";
-            bd.SetValue(Border.CornerRadiusProperty, new CornerRadius(9));
+            bd.SetValue(Border.CornerRadiusProperty, new CornerRadius(2));
             bd.SetValue(Border.BackgroundProperty, Brushes.Transparent);
             FrameworkElementFactory cp = new FrameworkElementFactory(typeof(ContentPresenter));
             cp.SetValue(ContentPresenter.HorizontalAlignmentProperty, HorizontalAlignment.Center);
@@ -1235,8 +1547,7 @@ namespace GameBoosterPro
             tpl.VisualTree = bd;
 
             Trigger over = new Trigger { Property = Button.IsMouseOverProperty, Value = true };
-            over.Setters.Add(new Setter(Border.BackgroundProperty, new SolidColorBrush(Color.FromArgb(55, 242, 242, 242)), "bd"));
-            over.Setters.Add(new Setter(Button.ForegroundProperty, ApplePalette.BrushWhite));
+            over.Setters.Add(new Setter(Border.BackgroundProperty, SwissPalette.BrushSurfaceHover, "bd"));
             tpl.Triggers.Add(over);
 
             btn.Template = tpl;
@@ -1244,16 +1555,17 @@ namespace GameBoosterPro
             return btn;
         }
 
-        // Apple Primary Pill Button (#F2F2F2 solid crisp pill, #000000 text)
-        private Button CreatePrimaryAppleButton(string text, int height, RoutedEventHandler handler)
+        // Swiss Primary Action Button (#00FF00 solid crisp rectangle, #000F0C bold text)
+        private Button CreatePrimarySwissButton(string text, int height, RoutedEventHandler handler)
         {
             Button btn = new Button
             {
                 Content = text,
                 Height = height,
-                Foreground = ApplePalette.BrushBlack,
-                FontWeight = FontWeights.SemiBold,
-                FontSize = 11.5,
+                Foreground = SwissPalette.BrushPrimaryBg,
+                FontFamily = SwissPalette.FontMono,
+                FontWeight = FontWeights.Bold,
+                FontSize = 11,
                 Cursor = Cursors.Hand,
                 BorderThickness = new Thickness(0),
                 Background = Brushes.Transparent
@@ -1262,8 +1574,8 @@ namespace GameBoosterPro
             ControlTemplate template = new ControlTemplate(typeof(Button));
             FrameworkElementFactory border = new FrameworkElementFactory(typeof(Border));
             border.Name = "border";
-            border.SetValue(Border.CornerRadiusProperty, new CornerRadius(height / 2.0));
-            border.SetValue(Border.BackgroundProperty, ApplePalette.BrushWhite);
+            border.SetValue(Border.CornerRadiusProperty, new CornerRadius(2));
+            border.SetValue(Border.BackgroundProperty, SwissPalette.BrushAccent);
             border.SetValue(Border.PaddingProperty, new Thickness(16, 0, 16, 0));
 
             FrameworkElementFactory content = new FrameworkElementFactory(typeof(ContentPresenter));
@@ -1273,11 +1585,11 @@ namespace GameBoosterPro
             template.VisualTree = border;
 
             Trigger triggerOver = new Trigger { Property = Button.IsMouseOverProperty, Value = true };
-            triggerOver.Setters.Add(new Setter(Border.BackgroundProperty, ApplePalette.BrushSilver, "border"));
+            triggerOver.Setters.Add(new Setter(Border.BackgroundProperty, SwissPalette.BrushAccentHover, "border"));
             template.Triggers.Add(triggerOver);
 
             Trigger triggerPress = new Trigger { Property = Button.IsPressedProperty, Value = true };
-            triggerPress.Setters.Add(new Setter(Border.OpacityProperty, 0.80, "border"));
+            triggerPress.Setters.Add(new Setter(Border.BackgroundProperty, SwissPalette.BrushAccentDim, "border"));
             template.Triggers.Add(triggerPress);
 
             btn.Template = template;
@@ -1285,16 +1597,17 @@ namespace GameBoosterPro
             return btn;
         }
 
-        // Apple Secondary Liquid Glass Pill Button
-        private Button CreateGlassButton(string text, int height, RoutedEventHandler handler, bool emphasized)
+        // Swiss Secondary Architectural Button (#041814 / 1px hairline border, #00FF00 hover)
+        private Button CreateSecondarySwissButton(string text, int height, RoutedEventHandler handler, bool emphasized)
         {
             Button btn = new Button
             {
                 Content = text,
                 Height = height,
-                Foreground = ApplePalette.BrushWhite,
-                FontWeight = emphasized ? FontWeights.SemiBold : FontWeights.Medium,
-                FontSize = 11.0,
+                Foreground = emphasized ? SwissPalette.BrushAccent : SwissPalette.BrushTextPrimary,
+                FontFamily = SwissPalette.FontMono,
+                FontWeight = emphasized ? FontWeights.Bold : FontWeights.Medium,
+                FontSize = 10.5,
                 Cursor = Cursors.Hand,
                 BorderThickness = new Thickness(0),
                 Background = Brushes.Transparent
@@ -1303,9 +1616,9 @@ namespace GameBoosterPro
             ControlTemplate template = new ControlTemplate(typeof(Button));
             FrameworkElementFactory border = new FrameworkElementFactory(typeof(Border));
             border.Name = "border";
-            border.SetValue(Border.CornerRadiusProperty, new CornerRadius(height / 2.0));
-            border.SetValue(Border.BackgroundProperty, emphasized ? ApplePalette.GlassSurface(130, 88) : ApplePalette.GlassSurface(86, 54));
-            border.SetValue(Border.BorderBrushProperty, ApplePalette.GlassSpecularBorder(emphasized));
+            border.SetValue(Border.CornerRadiusProperty, new CornerRadius(2));
+            border.SetValue(Border.BackgroundProperty, emphasized ? SwissPalette.BrushSurfaceAlt : SwissPalette.BrushSurface);
+            border.SetValue(Border.BorderBrushProperty, emphasized ? SwissPalette.BrushAccent : SwissPalette.BrushBorderStrong);
             border.SetValue(Border.BorderThicknessProperty, new Thickness(1));
             border.SetValue(Border.PaddingProperty, new Thickness(14, 0, 14, 0));
 
@@ -1316,7 +1629,8 @@ namespace GameBoosterPro
             template.VisualTree = border;
 
             Trigger triggerOver = new Trigger { Property = Button.IsMouseOverProperty, Value = true };
-            triggerOver.Setters.Add(new Setter(Border.BackgroundProperty, new SolidColorBrush(Color.FromArgb(65, 242, 242, 242)), "border"));
+            triggerOver.Setters.Add(new Setter(Border.BackgroundProperty, SwissPalette.BrushSurfaceHover, "border"));
+            triggerOver.Setters.Add(new Setter(Border.BorderBrushProperty, SwissPalette.BrushAccent, "border"));
             template.Triggers.Add(triggerOver);
 
             Trigger triggerPress = new Trigger { Property = Button.IsPressedProperty, Value = true };
@@ -1328,47 +1642,181 @@ namespace GameBoosterPro
             return btn;
         }
 
-        private Border CreateMetricSubCard(string title, string iconPath, out TextBlock txtVal, string defaultVal, out System.Windows.Shapes.Path sparkline, Color sparkColor)
+        private Border CreateTimelineMetricCard(string title, string iconPath, out TextBlock txtVal, string defaultVal, out TextBlock txtSub, string defaultSub, out TextBlock txtDetail, string defaultDetail, out Canvas miniCanvas, out System.Windows.Shapes.Path miniLine, out System.Windows.Shapes.Path miniArea, Color lineColor)
         {
             Border b = new Border
             {
-                Background = new SolidColorBrush(Color.FromArgb(65, 0, 0, 0)),
-                BorderBrush = new SolidColorBrush(Color.FromArgb(40, 191, 191, 191)),
+                Background = SwissPalette.BrushPrimaryBg,
+                BorderBrush = SwissPalette.BrushBorderHairline,
                 BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(12),
-                Padding = new Thickness(11, 8, 11, 8)
+                CornerRadius = new CornerRadius(2),
+                Padding = new Thickness(14, 10, 14, 10)
             };
 
             Grid g = new Grid();
-            g.RowDefinitions.Add(new RowDefinition { Height = new GridLength(18) });
+            g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             g.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+            g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
-            StackPanel head = new StackPanel { Orientation = Orientation.Horizontal };
-            System.Windows.Shapes.Path ico = CreateLucideIcon(iconPath, ApplePalette.Gray, 12, 1.8);
+            Grid topRow = new Grid();
+            topRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            topRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            StackPanel head = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            System.Windows.Shapes.Path ico = CreateLucideIcon(iconPath, SwissPalette.Accent, 12, 1.8);
             ico.Margin = new Thickness(0, 0, 6, 0);
             head.Children.Add(ico);
-            head.Children.Add(new TextBlock { Text = title, FontSize = 10.5, Foreground = ApplePalette.BrushGray });
-            Grid.SetRow(head, 0);
-            g.Children.Add(head);
+            head.Children.Add(new TextBlock { Text = title, FontFamily = SwissPalette.FontMono, FontSize = 10, FontWeight = FontWeights.Bold, Foreground = SwissPalette.BrushTextMuted });
+            Grid.SetColumn(head, 0);
+            topRow.Children.Add(head);
 
-            Grid valGrid = new Grid();
-            valGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(74) });
-            valGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            txtVal = new TextBlock { Text = defaultVal, FontFamily = SwissPalette.FontMono, FontSize = 18, FontWeight = FontWeights.Bold, Foreground = SwissPalette.BrushTextPrimary, VerticalAlignment = VerticalAlignment.Center };
+            Grid.SetColumn(txtVal, 1);
+            topRow.Children.Add(txtVal);
 
-            txtVal = new TextBlock { Text = defaultVal, FontSize = 20, FontWeight = FontWeights.Light, Foreground = ApplePalette.BrushWhite, VerticalAlignment = VerticalAlignment.Center };
-            Grid.SetColumn(txtVal, 0);
-            valGrid.Children.Add(txtVal);
+            Grid.SetRow(topRow, 0);
+            g.Children.Add(topRow);
 
-            Canvas sparkCanvas = new Canvas { Height = 20, VerticalAlignment = VerticalAlignment.Center };
-            sparkline = new System.Windows.Shapes.Path { Stroke = new SolidColorBrush(sparkColor), StrokeThickness = 1.8, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round };
-            sparkCanvas.Children.Add(sparkline);
-            Grid.SetColumn(sparkCanvas, 1);
-            valGrid.Children.Add(sparkCanvas);
+            txtSub = new TextBlock
+            {
+                Text = defaultSub,
+                FontSize = 10,
+                Foreground = SwissPalette.BrushTextSecondary,
+                TextTrimming = TextTrimming.CharacterEllipsis,
+                Margin = new Thickness(0, 2, 0, 6)
+            };
+            Grid.SetRow(txtSub, 1);
+            g.Children.Add(txtSub);
 
-            Grid.SetRow(valGrid, 1);
-            g.Children.Add(valGrid);
+            miniCanvas = new Canvas
+            {
+                Height = 28,
+                ClipToBounds = true,
+                Background = SwissPalette.CreateGridBrush(16, 18, false),
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            miniArea = new System.Windows.Shapes.Path
+            {
+                Fill = new LinearGradientBrush(Color.FromArgb(46, lineColor.R, lineColor.G, lineColor.B), Color.FromArgb(0, lineColor.R, lineColor.G, lineColor.B), 90.0)
+            };
+            miniLine = new System.Windows.Shapes.Path
+            {
+                Stroke = new SolidColorBrush(lineColor),
+                StrokeThickness = 1.8,
+                StrokeStartLineCap = PenLineCap.Round,
+                StrokeEndLineCap = PenLineCap.Round
+            };
+            miniCanvas.Children.Add(miniArea);
+            miniCanvas.Children.Add(miniLine);
+            miniCanvas.SizeChanged += delegate { RedrawMiniTimelines(); };
+            Grid.SetRow(miniCanvas, 2);
+            g.Children.Add(miniCanvas);
+
+            txtDetail = new TextBlock
+            {
+                Text = defaultDetail,
+                FontFamily = SwissPalette.FontMono,
+                FontSize = 9.5,
+                Foreground = SwissPalette.BrushAccent,
+                TextTrimming = TextTrimming.CharacterEllipsis,
+                Margin = new Thickness(0, 6, 0, 0)
+            };
+            Grid.SetRow(txtDetail, 3);
+            g.Children.Add(txtDetail);
+
             b.Child = g;
             return b;
+        }
+
+        private Border CreateProgressMetricCard(string title, string iconPath, out TextBlock txtVal, string defaultVal, out TextBlock txtSub, string defaultSub, out TextBlock txtDetail, string defaultDetail, out ProgressBar pb, Color barColor)
+        {
+            Border b = new Border
+            {
+                Background = SwissPalette.BrushPrimaryBg,
+                BorderBrush = SwissPalette.BrushBorderHairline,
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(2),
+                Padding = new Thickness(14, 10, 14, 10)
+            };
+
+            Grid g = new Grid();
+            g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            g.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+            g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+
+            Grid topRow = new Grid();
+            topRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            topRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            StackPanel head = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            System.Windows.Shapes.Path ico = CreateLucideIcon(iconPath, SwissPalette.Accent, 12, 1.8);
+            ico.Margin = new Thickness(0, 0, 6, 0);
+            head.Children.Add(ico);
+            head.Children.Add(new TextBlock { Text = title, FontFamily = SwissPalette.FontMono, FontSize = 10, FontWeight = FontWeights.Bold, Foreground = SwissPalette.BrushTextMuted });
+            Grid.SetColumn(head, 0);
+            topRow.Children.Add(head);
+
+            txtVal = new TextBlock { Text = defaultVal, FontFamily = SwissPalette.FontMono, FontSize = 18, FontWeight = FontWeights.Bold, Foreground = SwissPalette.BrushTextPrimary, VerticalAlignment = VerticalAlignment.Center };
+            Grid.SetColumn(txtVal, 1);
+            topRow.Children.Add(txtVal);
+
+            Grid.SetRow(topRow, 0);
+            g.Children.Add(topRow);
+
+            txtSub = new TextBlock
+            {
+                Text = defaultSub,
+                FontSize = 10,
+                Foreground = SwissPalette.BrushTextSecondary,
+                TextTrimming = TextTrimming.CharacterEllipsis,
+                Margin = new Thickness(0, 2, 0, 8)
+            };
+            Grid.SetRow(txtSub, 1);
+            g.Children.Add(txtSub);
+
+            pb = new ProgressBar
+            {
+                Height = 7,
+                Maximum = 100,
+                Value = 0,
+                Background = SwissPalette.BrushBorderHairline,
+                Foreground = new SolidColorBrush(barColor),
+                BorderThickness = new Thickness(0),
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            Grid.SetRow(pb, 2);
+            g.Children.Add(pb);
+
+            txtDetail = new TextBlock
+            {
+                Text = defaultDetail,
+                FontFamily = SwissPalette.FontMono,
+                FontSize = 9.5,
+                Foreground = SwissPalette.BrushAccent,
+                TextTrimming = TextTrimming.CharacterEllipsis,
+                Margin = new Thickness(0, 8, 0, 0)
+            };
+            Grid.SetRow(txtDetail, 3);
+            g.Children.Add(txtDetail);
+
+            b.Child = g;
+            return b;
+        }
+
+        private void UpdateDashboardHardwareLabels()
+        {
+            if (hwProfile == null) return;
+            if (txtCpuSub != null) txtCpuSub.Text = hwProfile.CpuName;
+            if (txtRamSub != null)
+            {
+                txtRamSub.Text = hwProfile.RamSpeedMhz > 0
+                    ? string.Format("{0} GB RAM • {1} MHz ({2}x)", hwProfile.RamTotalGb, hwProfile.RamSpeedMhz, Math.Max(1, hwProfile.RamModules))
+                    : string.Format("{0} GB RAM Instalada", hwProfile.RamTotalGb);
+            }
+            if (txtDiskSub != null) txtDiskSub.Text = hwProfile.PrimaryDiskModel;
+            if (txtGpuSub != null) txtGpuSub.Text = hwProfile.GpuName;
         }
 
         private static Point PolarToCartesian(double cx, double cy, double r, double angleDegrees)
@@ -1404,8 +1852,19 @@ namespace GameBoosterPro
             {
                 MEMORYSTATUSEX mem = new MEMORYSTATUSEX();
                 int ramPercent = 36;
-                if (GlobalMemoryStatusEx(mem)) ramPercent = (int)mem.dwMemoryLoad;
+                double ramTotalGb = 0;
+                double ramUsedGb = 0;
+                double ramAvailGb = 0;
+                if (GlobalMemoryStatusEx(mem))
+                {
+                    ramPercent = (int)mem.dwMemoryLoad;
+                    ramTotalGb = (double)mem.ullTotalPhys / (1024.0 * 1024.0 * 1024.0);
+                    ramAvailGb = (double)mem.ullAvailPhys / (1024.0 * 1024.0 * 1024.0);
+                    ramUsedGb = Math.Max(0, ramTotalGb - ramAvailGb);
+                }
                 txtRamVal.Text = string.Format("{0}%", ramPercent);
+                if (txtRamDetail != null && ramTotalGb > 0)
+                    txtRamDetail.Text = string.Format("{0:F1} / {1:F1} GB ({2:F1} GB livre)", ramUsedGb, ramTotalGb, ramAvailGb);
 
                 long idle, kernel, user;
                 int cpuPercent = 12;
@@ -1430,18 +1889,48 @@ namespace GameBoosterPro
                 txtCpuVal.Text = string.Format("{0}%", cpuPercent);
 
                 int diskPercent = 60;
+                double diskTotalGb = 0;
+                double diskUsedGb = 0;
+                double diskFreeGb = 0;
                 try
                 {
                     DriveInfo cDrive = new DriveInfo("C");
                     if (cDrive.IsReady && cDrive.TotalSize > 0)
-                        diskPercent = (int)(((double)(cDrive.TotalSize - cDrive.AvailableFreeSpace) / (double)cDrive.TotalSize) * 100.0);
+                    {
+                        diskTotalGb = (double)cDrive.TotalSize / (1024.0 * 1024.0 * 1024.0);
+                        diskFreeGb = (double)cDrive.AvailableFreeSpace / (1024.0 * 1024.0 * 1024.0);
+                        diskUsedGb = Math.Max(0, diskTotalGb - diskFreeGb);
+                        diskPercent = (int)((diskUsedGb / diskTotalGb) * 100.0);
+                    }
                 }
                 catch { }
                 txtDiskVal.Text = string.Format("{0}%", diskPercent);
+                if (txtDiskDetail != null && diskTotalGb > 0)
+                    txtDiskDetail.Text = string.Format("{0:F0} / {1:F0} GB ({2:F0} GB livres)", diskUsedGb, diskTotalGb, diskFreeGb);
 
                 Process[] allProcs = Process.GetProcesses();
                 int procCount = allProcs.Length;
-                txtTempVal.Text = procCount.ToString();
+                if (txtCpuDetail != null)
+                {
+                    double ghz = hwProfile != null && hwProfile.CpuMaxMhz > 0 ? hwProfile.CpuMaxMhz / 1000.0 : 0;
+                    int cores = hwProfile != null ? hwProfile.CpuCores : Environment.ProcessorCount;
+                    int threads = hwProfile != null ? hwProfile.CpuThreads : Environment.ProcessorCount;
+                    txtCpuDetail.Text = ghz > 0
+                        ? string.Format("{0}C/{1}T • {2:F2} GHz • {3} procs", cores, threads, ghz, procCount)
+                        : string.Format("{0}C/{1}T • {2} processos", cores, threads, procCount);
+                }
+
+                int gpuPercent = liveTelemetry != null ? liveTelemetry.GpuPercent : 0;
+                txtTempVal.Text = string.Format("{0}%", gpuPercent);
+                if (txtGpuDetail != null)
+                {
+                    long vramUsed = liveTelemetry != null ? liveTelemetry.GpuVramUsedMb : 0;
+                    long vramTot = hwProfile != null ? hwProfile.GpuVramMb : 0;
+                    if (vramTot > 0)
+                        txtGpuDetail.Text = string.Format("VRAM {0:F1} / {1:F1} GB • {2} Hz", vramUsed / 1024.0, vramTot / 1024.0, hwProfile.MonitorRefreshHz);
+                    else
+                        txtGpuDetail.Text = string.Format("VRAM {0} MB em uso", vramUsed);
+                }
 
                 int healthScore = Math.Max(65, Math.Min(99, 100 - (cpuPercent / 3) - (ramPercent / 4)));
                 txtScorePercent.Text = string.Format("{0}%", healthScore);
@@ -1449,35 +1938,61 @@ namespace GameBoosterPro
                 double sweep = 135.0 + (270.0 * (healthScore / 100.0));
                 arcProgress.Data = CreateArcGeometry(83, 83, 66, 135, sweep);
 
-                UpdateSparkline(sparkCpu, cpuPercent, 20, 70);
-                UpdateSparkline(sparkRam, ramPercent, 20, 70);
-                UpdateSparkline(sparkDisk, diskPercent, 20, 70);
-                UpdateSparkline(sparkTemp, Math.Min(100, procCount / 2.5), 20, 70);
+                if (pbRamDash != null) pbRamDash.Value = ramPercent;
+                if (pbDiskDash != null) pbDiskDash.Value = diskPercent;
 
                 cpuHistory.RemoveAt(0);
                 cpuHistory.Add(cpuPercent);
                 ramHistory.RemoveAt(0);
                 ramHistory.Add(ramPercent);
+                gpuHistory.RemoveAt(0);
+                gpuHistory.Add(gpuPercent);
 
+                RedrawMiniTimelines();
                 RedrawHistoryChart();
                 if (currentViewIndex == 0) RefreshProcessesDash(allProcs);
+                UpdateHardwareMonitorView(cpuPercent, ramPercent, ramUsedGb, ramTotalGb, ramAvailGb, diskPercent, diskUsedGb, diskTotalGb, diskFreeGb, procCount, liveTelemetry);
+                if (hudWindow != null && hudWindow.Visibility == Visibility.Visible)
+                    hudWindow.UpdateTelemetry(cpuPercent, ramPercent, ramUsedGb, gpuPercent, liveTelemetry);
+                CheckAutoBoostGames(allProcs);
+                CheckThermalAlerts(liveTelemetry);
+
+                // Sample GPU / Disk I/O / Network asynchronously without blocking the UI thread
+                if (!isSamplingLiveTelemetry)
+                {
+                    isSamplingLiveTelemetry = true;
+                    ThreadPool.QueueUserWorkItem(delegate {
+                        try
+                        {
+                            LiveTelemetrySample s = SystemEngine.SampleLiveTelemetry();
+                            Dispatcher.Invoke((Action)delegate {
+                                liveTelemetry = s;
+                            });
+                        }
+                        catch { }
+                        finally { isSamplingLiveTelemetry = false; }
+                    });
+                }
             }
             catch { }
         }
 
-        private void UpdateSparkline(System.Windows.Shapes.Path path, double currentVal, double h, double w)
+        private void RedrawMiniTimelines()
         {
-            PathGeometry geom = new PathGeometry();
-            PathFigure fig = new PathFigure();
-            double[] pts = new double[] { currentVal * 0.88, currentVal * 1.12, currentVal * 0.92, currentVal * 1.18, currentVal * 0.96, currentVal };
-            double step = w / 5.0;
-            fig.StartPoint = new Point(0, h - (Math.Min(100, Math.Max(5, pts[0])) / 100.0 * (h - 4)));
-            for (int i = 1; i < pts.Length; i++)
+            if (canvasCpuMini != null && canvasCpuMini.ActualWidth >= 10 && canvasCpuMini.ActualHeight >= 10)
             {
-                fig.Segments.Add(new LineSegment(new Point(i * step, h - (Math.Min(100, Math.Max(5, pts[i])) / 100.0 * (h - 4))), true));
+                double w = canvasCpuMini.ActualWidth;
+                double h = canvasCpuMini.ActualHeight;
+                pathCpuMiniLine.Data = CreateSmoothWave(cpuHistory, w, h, false);
+                pathCpuMiniArea.Data = CreateSmoothWave(cpuHistory, w, h, true);
             }
-            geom.Figures.Add(fig);
-            path.Data = geom;
+            if (canvasGpuMini != null && canvasGpuMini.ActualWidth >= 10 && canvasGpuMini.ActualHeight >= 10)
+            {
+                double w = canvasGpuMini.ActualWidth;
+                double h = canvasGpuMini.ActualHeight;
+                pathGpuMiniLine.Data = CreateSmoothWave(gpuHistory, w, h, false);
+                pathGpuMiniArea.Data = CreateSmoothWave(gpuHistory, w, h, true);
+            }
         }
 
         private void RedrawHistoryChart()
@@ -1549,7 +2064,7 @@ namespace GameBoosterPro
                 return b.Value.CompareTo(a.Value);
             });
 
-            Color[] palette = new Color[] { ApplePalette.White, ApplePalette.Silver, ApplePalette.Gray };
+            Color[] palette = new Color[] { SwissPalette.Accent, SwissPalette.TextPrimary, SwissPalette.TextSecondary };
             for (int i = 0; i < Math.Min(3, sorted.Count); i++)
             {
                 long mb = sorted[i].Value / (1024 * 1024);
@@ -1565,19 +2080,19 @@ namespace GameBoosterPro
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(66) });
 
-            Ellipse dot = new Ellipse { Width = 6, Height = 6, Fill = new SolidColorBrush(barColor), VerticalAlignment = VerticalAlignment.Center };
+            Rectangle dot = new Rectangle { Width = 6, Height = 6, Fill = new SolidColorBrush(barColor), VerticalAlignment = VerticalAlignment.Center };
             Grid.SetColumn(dot, 0);
             g.Children.Add(dot);
 
-            TextBlock tbName = new TextBlock { Text = name, Foreground = ApplePalette.BrushWhite, FontSize = 11, FontWeight = FontWeights.Medium, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
+            TextBlock tbName = new TextBlock { Text = name, Foreground = SwissPalette.BrushTextPrimary, FontSize = 11, FontWeight = FontWeights.Medium, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
             Grid.SetColumn(tbName, 1);
             g.Children.Add(tbName);
 
-            ProgressBar bar = new ProgressBar { Height = 5, Maximum = 1500, Value = Math.Min(1500, mb), Background = new SolidColorBrush(Color.FromArgb(110, 64, 64, 64)), Foreground = new SolidColorBrush(barColor), BorderThickness = new Thickness(0), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 10, 0) };
+            ProgressBar bar = new ProgressBar { Height = 4, Maximum = 1500, Value = Math.Min(1500, mb), Background = SwissPalette.BrushBorderHairline, Foreground = new SolidColorBrush(barColor), BorderThickness = new Thickness(0), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 10, 0) };
             Grid.SetColumn(bar, 2);
             g.Children.Add(bar);
 
-            TextBlock tbVal = new TextBlock { Text = string.Format("{0} MB", mb), Foreground = ApplePalette.BrushSilver, FontSize = 10.5, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
+            TextBlock tbVal = new TextBlock { Text = string.Format("{0} MB", mb), FontFamily = SwissPalette.FontMono, Foreground = SwissPalette.BrushTextSecondary, FontSize = 10, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
             Grid.SetColumn(tbVal, 3);
             g.Children.Add(tbVal);
 
@@ -1586,9 +2101,9 @@ namespace GameBoosterPro
 
         private void ExecuteFullBoost(bool startCs2)
         {
-            txtTopStatus.Text = "Otimizando...";
-            dotTopStatus.Fill = ApplePalette.BrushGray;
-            tbBannerTitle.Text = "Otimizando Sistema...";
+            txtTopStatus.Text = "OTIMIZANDO...";
+            dotTopStatus.Fill = SwissPalette.BrushTextMuted;
+            tbBannerTitle.Text = "OTIMIZANDO SISTEMA...";
             tbBannerSub.Text = "Liberando RAM, renovando DNS e priorizando hardware...";
 
             ThreadPool.QueueUserWorkItem(delegate {
@@ -1649,10 +2164,10 @@ namespace GameBoosterPro
                 }
 
                 Dispatcher.Invoke((Action)delegate {
-                    txtTopStatus.Text = SystemEngine.IsAdministrator() ? "Sistema Otimizado • Admin" : "Sistema Otimizado";
-                    dotTopStatus.Fill = ApplePalette.BrushWhite;
-                    txtFooterTime.Text = string.Format("Última otimização às {0}", DateTime.Now.ToString("HH:mm"));
-                    tbBannerTitle.Text = "Sistema Otimizado";
+                    txtTopStatus.Text = SystemEngine.IsAdministrator() ? "SISTEMA OTIMIZADO // ADMIN" : "SISTEMA OTIMIZADO";
+                    dotTopStatus.Fill = SwissPalette.BrushAccent;
+                    txtFooterTime.Text = string.Format("ÚLTIMA OTIMIZAÇÃO // {0}", DateTime.Now.ToString("HH:mm"));
+                    tbBannerTitle.Text = "SISTEMA OTIMIZADO";
                     tbBannerSub.Text = "Memória liberada, DNS renovado e hardware em alto desempenho.";
 
                     ShowToast(startCs2 ? "CS2 Iniciado" : "Otimização Concluída",
@@ -1662,7 +2177,7 @@ namespace GameBoosterPro
 
                     DispatcherTimer resetBanner = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3.5) };
                     resetBanner.Tick += delegate {
-                        tbBannerTitle.Text = "Otimizar Agora";
+                        tbBannerTitle.Text = "OTIMIZAR AGORA";
                         tbBannerSub.Text = "Libera memória RAM, limpa cache DNS, encerra apps pesados e ativa energia máxima";
                         resetBanner.Stop();
                     };
@@ -1677,6 +2192,222 @@ namespace GameBoosterPro
             Application app = new Application();
             MainWindow win = new MainWindow();
             app.Run(win);
+        }
+    }
+
+    // ================= MINI HUD FLUTUANTE (NEON ALWAYS-ON-TOP WIDGET) =================
+    public class HudOverlayWindow : Window
+    {
+        private TextBlock txtCpu;
+        private TextBlock txtCpuTemp;
+        private TextBlock txtGpu;
+        private TextBlock txtGpuTemp;
+        private TextBlock txtRam;
+        private TextBlock txtNet;
+        private Action onQuickBoost;
+        private Action onOpenMain;
+        private Action onHidden;
+
+        public HudOverlayWindow(Action quickBoostCallback, Action openMainCallback, Action hiddenCallback)
+        {
+            onQuickBoost = quickBoostCallback;
+            onOpenMain = openMainCallback;
+            onHidden = hiddenCallback;
+
+            this.Title = "Framex — Mini HUD";
+            this.WindowStyle = WindowStyle.None;
+            this.AllowsTransparency = true;
+            this.Background = Brushes.Transparent;
+            this.Topmost = true;
+            this.ShowInTaskbar = false;
+            this.ResizeMode = ResizeMode.NoResize;
+            this.SizeToContent = SizeToContent.WidthAndHeight;
+            this.Top = 10;
+
+            Border shell = new Border
+            {
+                Background = new SolidColorBrush(Color.FromArgb(238, 0, 15, 12)),
+                BorderBrush = SwissPalette.BrushAccentBorder,
+                BorderThickness = new Thickness(2, 1, 1, 1),
+                CornerRadius = new CornerRadius(2)
+            };
+
+            Border gridOverlay = new Border
+            {
+                Background = SwissPalette.CreateGridBrush(16, 18, false),
+                Padding = new Thickness(10, 6, 8, 6)
+            };
+
+            StackPanel row = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+
+            // Brand bolt mark (double-click restores main window)
+            Border boltBox = new Border
+            {
+                Width = 20,
+                Height = 20,
+                CornerRadius = new CornerRadius(1),
+                Background = SwissPalette.BrushAccent,
+                Margin = new Thickness(0, 0, 10, 0),
+                Cursor = Cursors.SizeAll,
+                ToolTip = "Arraste para mover • Duplo clique para abrir o Framex"
+            };
+            boltBox.Child = CreateHudIcon("M13 2L3 14h9l-1 8 10-12h-9l1-8z", SwissPalette.PrimaryBg, 11, 2.2);
+            row.Children.Add(boltBox);
+
+            // CPU segment
+            row.Children.Add(CreateHudSegment("M4 4h16v16H4z M9 9h6v6H9z", "CPU", out txtCpu, "0%", out txtCpuTemp));
+            row.Children.Add(CreateHudDivider());
+
+            // GPU segment
+            row.Children.Add(CreateHudSegment("M2 3h20v14H2z M8 21h8 M12 17v4", "GPU", out txtGpu, "0%", out txtGpuTemp));
+            row.Children.Add(CreateHudDivider());
+
+            // RAM segment
+            TextBlock dummyRamTemp;
+            row.Children.Add(CreateHudSegment("M6 2v20 M18 2v20 M2 6h20 M2 18h20", "RAM", out txtRam, "0%", out dummyRamTemp));
+            dummyRamTemp.Visibility = Visibility.Collapsed;
+            row.Children.Add(CreateHudDivider());
+
+            // Network segment
+            TextBlock dummyNetTemp;
+            row.Children.Add(CreateHudSegment("M5 12.55a11 11 0 0 1 14.08 0 M8.53 16.11a6 6 0 0 1 6.95 0 M12 20h.01", "NET", out txtNet, "0K", out dummyNetTemp));
+            dummyNetTemp.Visibility = Visibility.Collapsed;
+            row.Children.Add(CreateHudDivider());
+
+            // Quick Boost mini button
+            Button btnBoost = CreateHudActionBtn("M13 2L3 14h9l-1 8 10-12h-9l1-8z", SwissPalette.Accent, "Super Boost rápido", delegate {
+                if (onQuickBoost != null) onQuickBoost();
+            });
+            btnBoost.Margin = new Thickness(0, 0, 4, 0);
+            row.Children.Add(btnBoost);
+
+            // Hide HUD mini button
+            Button btnClose = CreateHudActionBtn("M18 6L6 18 M6 6l12 12", SwissPalette.TextSecondary, "Ocultar Mini HUD", delegate {
+                this.Hide();
+                if (onHidden != null) onHidden();
+            });
+            row.Children.Add(btnClose);
+
+            gridOverlay.Child = row;
+            shell.Child = gridOverlay;
+            this.Content = shell;
+
+            this.MouseLeftButtonDown += delegate(object s, MouseButtonEventArgs e) {
+                DependencyObject src = e.OriginalSource as DependencyObject;
+                while (src != null)
+                {
+                    if (src is ButtonBase) return;
+                    src = VisualTreeHelper.GetParent(src);
+                }
+                if (e.ClickCount == 2)
+                {
+                    if (onOpenMain != null) onOpenMain();
+                    return;
+                }
+                if (e.ButtonState == MouseButtonState.Pressed)
+                {
+                    try { this.DragMove(); } catch { }
+                }
+            };
+
+            this.Loaded += delegate {
+                this.Left = Math.Max(10, (SystemParameters.PrimaryScreenWidth - this.ActualWidth) / 2.0);
+            };
+        }
+
+        private static System.Windows.Shapes.Path CreateHudIcon(string pathData, Color color, double size, double strokeWidth)
+        {
+            return new System.Windows.Shapes.Path
+            {
+                Data = Geometry.Parse(pathData),
+                Stroke = new SolidColorBrush(color),
+                StrokeThickness = strokeWidth,
+                StrokeStartLineCap = PenLineCap.Round,
+                StrokeEndLineCap = PenLineCap.Round,
+                StrokeLineJoin = PenLineJoin.Round,
+                Width = size,
+                Height = size,
+                Stretch = Stretch.Uniform,
+                VerticalAlignment = VerticalAlignment.Center,
+                HorizontalAlignment = HorizontalAlignment.Center
+            };
+        }
+
+        private static StackPanel CreateHudSegment(string iconPath, string label, out TextBlock valTxt, string defVal, out TextBlock tempTxt)
+        {
+            StackPanel sp = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            System.Windows.Shapes.Path ico = CreateHudIcon(iconPath, SwissPalette.Accent, 11, 1.8);
+            ico.Margin = new Thickness(0, 0, 5, 0);
+            sp.Children.Add(ico);
+            sp.Children.Add(new TextBlock { Text = label, FontFamily = SwissPalette.FontMono, FontSize = 9.5, FontWeight = FontWeights.Bold, Foreground = SwissPalette.BrushTextMuted, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 5, 0) });
+            valTxt = new TextBlock { Text = defVal, FontFamily = SwissPalette.FontMono, FontSize = 11, FontWeight = FontWeights.Bold, Foreground = SwissPalette.BrushTextPrimary, VerticalAlignment = VerticalAlignment.Center };
+            sp.Children.Add(valTxt);
+            tempTxt = new TextBlock { Text = "", FontFamily = SwissPalette.FontMono, FontSize = 10, FontWeight = FontWeights.Bold, Foreground = SwissPalette.BrushAccent, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(5, 0, 0, 0), Visibility = Visibility.Collapsed };
+            sp.Children.Add(tempTxt);
+            return sp;
+        }
+
+        private static Border CreateHudDivider()
+        {
+            return new Border { Width = 1, Height = 16, Background = SwissPalette.BrushBorderHairline, Margin = new Thickness(10, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center };
+        }
+
+        private static Button CreateHudActionBtn(string iconPath, Color icoColor, string tip, RoutedEventHandler handler)
+        {
+            Button btn = new Button
+            {
+                Content = CreateHudIcon(iconPath, icoColor, 11, 2.0),
+                Width = 22,
+                Height = 20,
+                Background = Brushes.Transparent,
+                BorderThickness = new Thickness(0),
+                Cursor = Cursors.Hand,
+                ToolTip = tip
+            };
+            ControlTemplate tpl = new ControlTemplate(typeof(Button));
+            FrameworkElementFactory bd = new FrameworkElementFactory(typeof(Border));
+            bd.Name = "bd";
+            bd.SetValue(Border.CornerRadiusProperty, new CornerRadius(2));
+            bd.SetValue(Border.BackgroundProperty, Brushes.Transparent);
+            FrameworkElementFactory cp = new FrameworkElementFactory(typeof(ContentPresenter));
+            cp.SetValue(ContentPresenter.HorizontalAlignmentProperty, HorizontalAlignment.Center);
+            cp.SetValue(ContentPresenter.VerticalAlignmentProperty, VerticalAlignment.Center);
+            bd.AppendChild(cp);
+            tpl.VisualTree = bd;
+
+            Trigger over = new Trigger { Property = Button.IsMouseOverProperty, Value = true };
+            over.Setters.Add(new Setter(Border.BackgroundProperty, SwissPalette.BrushSurfaceHover, "bd"));
+            tpl.Triggers.Add(over);
+
+            btn.Template = tpl;
+            btn.Click += handler;
+            return btn;
+        }
+
+        public void UpdateTelemetry(int cpuPct, int ramPct, double ramUsedGb, int gpuPct, LiveTelemetrySample sample)
+        {
+            txtCpu.Text = string.Format("{0}%", cpuPct);
+            txtGpu.Text = string.Format("{0}%", gpuPct);
+            txtRam.Text = ramUsedGb > 0 ? string.Format("{0}% ({1:F1}G)", ramPct, ramUsedGb) : string.Format("{0}%", ramPct);
+
+            if (sample != null)
+            {
+                ApplyMiniTemp(txtCpuTemp, sample.CpuTempC);
+                ApplyMiniTemp(txtGpuTemp, sample.GpuTempC);
+                string dStr = sample.NetDownKbps >= 1024 ? string.Format("{0:F1}M", sample.NetDownKbps / 1024.0) : string.Format("{0:F0}K", sample.NetDownKbps);
+                string uStr = sample.NetUpKbps >= 1024 ? string.Format("{0:F1}M", sample.NetUpKbps / 1024.0) : string.Format("{0:F0}K", sample.NetUpKbps);
+                txtNet.Text = string.Format("↓{0} ↑{1}", dStr, uStr);
+            }
+        }
+
+        private static void ApplyMiniTemp(TextBlock tb, double tempC)
+        {
+            if (tempC <= 0) { tb.Visibility = Visibility.Collapsed; return; }
+            tb.Visibility = Visibility.Visible;
+            tb.Text = string.Format("{0:F0}°", tempC);
+            tb.Foreground = tempC >= 83
+                ? new SolidColorBrush(Color.FromRgb(239, 68, 68))
+                : (tempC >= 70 ? new SolidColorBrush(Color.FromRgb(245, 158, 11)) : SwissPalette.BrushAccent);
         }
     }
 }

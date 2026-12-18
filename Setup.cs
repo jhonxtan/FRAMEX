@@ -37,8 +37,8 @@ namespace PCBoosterSetup
         {
             isUninstallMode = uninstallMode;
             isSilent = silentMode;
-            installDir = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "GameBoosterPro");
-            exePath = System.IO.Path.Combine(installDir, "GameBoosterPro.exe");
+            installDir = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Framex");
+            exePath = System.IO.Path.Combine(installDir, "Framex.exe");
             icoPath = System.IO.Path.Combine(installDir, "app.ico");
             uninstPath = System.IO.Path.Combine(installDir, "Uninstall.exe");
 
@@ -53,21 +53,21 @@ namespace PCBoosterSetup
                 string xaml = "<ResourceDictionary xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\" xmlns:x=\"http://schemas.microsoft.com/winfx/2006/xaml\">"
                     + "<Style TargetType=\"CheckBox\">"
                     + "  <Setter Property=\"Cursor\" Value=\"Hand\"/>"
-                    + "  <Setter Property=\"Foreground\" Value=\"#F2F2F2\"/>"
+                    + "  <Setter Property=\"Foreground\" Value=\"#EDF5F2\"/>"
                     + "  <Setter Property=\"Template\">"
                     + "    <Setter.Value>"
                     + "      <ControlTemplate TargetType=\"CheckBox\">"
                     + "        <StackPanel Orientation=\"Horizontal\" VerticalAlignment=\"Center\" Background=\"Transparent\">"
-                    + "          <Border Name=\"track\" Width=\"36\" Height=\"20\" CornerRadius=\"10\" Background=\"#66404040\" BorderBrush=\"#55BFBFBF\" BorderThickness=\"1\" VerticalAlignment=\"Center\">"
-                    + "            <Border Name=\"knob\" Width=\"14\" Height=\"14\" CornerRadius=\"7\" Background=\"#BFBFBF\" HorizontalAlignment=\"Left\" VerticalAlignment=\"Center\" Margin=\"2,0,2,0\"/>"
+                    + "          <Border Name=\"track\" Width=\"34\" Height=\"18\" CornerRadius=\"0\" Background=\"#041814\" BorderBrush=\"#1E4D41\" BorderThickness=\"1\" VerticalAlignment=\"Center\">"
+                    + "            <Border Name=\"knob\" Width=\"12\" Height=\"12\" CornerRadius=\"0\" Background=\"#62857A\" HorizontalAlignment=\"Left\" VerticalAlignment=\"Center\" Margin=\"2,0,2,0\"/>"
                     + "          </Border>"
                     + "          <ContentPresenter Margin=\"10,0,0,0\" VerticalAlignment=\"Center\"/>"
                     + "        </StackPanel>"
                     + "        <ControlTemplate.Triggers>"
                     + "          <Trigger Property=\"IsChecked\" Value=\"true\">"
-                    + "            <Setter TargetName=\"track\" Property=\"Background\" Value=\"#F2F2F2\"/>"
-                    + "            <Setter TargetName=\"track\" Property=\"BorderBrush\" Value=\"#F2F2F2\"/>"
-                    + "            <Setter TargetName=\"knob\" Property=\"Background\" Value=\"#000000\"/>"
+                    + "            <Setter TargetName=\"track\" Property=\"Background\" Value=\"#00E599\"/>"
+                    + "            <Setter TargetName=\"track\" Property=\"BorderBrush\" Value=\"#00E599\"/>"
+                    + "            <Setter TargetName=\"knob\" Property=\"Background\" Value=\"#000F0C\"/>"
                     + "            <Setter TargetName=\"knob\" Property=\"HorizontalAlignment\" Value=\"Right\"/>"
                     + "          </Trigger>"
                     + "        </ControlTemplate.Triggers>"
@@ -80,8 +80,8 @@ namespace PCBoosterSetup
                     + "    <Setter.Value>"
                     + "      <ControlTemplate TargetType=\"ProgressBar\">"
                     + "        <Grid>"
-                    + "          <Border Name=\"PART_Track\" Background=\"#55404040\" CornerRadius=\"3\"/>"
-                    + "          <Border Name=\"PART_Indicator\" Background=\"#F2F2F2\" CornerRadius=\"3\" HorizontalAlignment=\"Left\"/>"
+                    + "          <Border Name=\"PART_Track\" Background=\"#132C26\" CornerRadius=\"0\"/>"
+                    + "          <Border Name=\"PART_Indicator\" Background=\"#00E599\" CornerRadius=\"0\" HorizontalAlignment=\"Left\"/>"
                     + "        </Grid>"
                     + "      </ControlTemplate>"
                     + "    </Setter.Value>"
@@ -95,7 +95,7 @@ namespace PCBoosterSetup
 
         private void BuildUI()
         {
-            this.Title = isUninstallMode ? "Desinstalar PC Booster Pro" : "Instalar PC Booster Pro 2.0";
+            this.Title = isUninstallMode ? "Desinstalar Framex" : "Instalar Framex 2.0";
             this.Width = 520;
             this.Height = isUninstallMode ? 330 : 410;
             this.WindowStartupLocation = WindowStartupLocation.CenterScreen;
@@ -105,13 +105,24 @@ namespace PCBoosterSetup
             this.Background = Brushes.Transparent;
             this.FontFamily = new FontFamily("Segoe UI");
 
-            LinearGradientBrush borderGrad = new LinearGradientBrush(Color.FromArgb(140, 242, 242, 242), Color.FromArgb(75, 140, 140, 140), 45.0);
+            DrawingGroup gridGroup = new DrawingGroup();
+            GeometryGroup gridLines = new GeometryGroup();
+            gridLines.Children.Add(new LineGeometry(new Point(0, 0), new Point(28, 0)));
+            gridLines.Children.Add(new LineGeometry(new Point(0, 0), new Point(0, 28)));
+            gridGroup.Children.Add(new GeometryDrawing(null, new Pen(new SolidColorBrush(Color.FromArgb(20, 0, 229, 153)), 0.7), gridLines));
+            DrawingBrush gridBg = new DrawingBrush(gridGroup) { TileMode = TileMode.Tile, Viewport = new Rect(0, 0, 28, 28), ViewportUnits = BrushMappingMode.Absolute };
+
             Border root = new Border
             {
-                Background = new SolidColorBrush(Color.FromArgb(242, 0, 0, 0)),
-                BorderBrush = borderGrad,
+                Background = new SolidColorBrush(Color.FromRgb(0, 15, 12)),
+                BorderBrush = new SolidColorBrush(Color.FromRgb(29, 66, 57)),
                 BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(22),
+                CornerRadius = new CornerRadius(2)
+            };
+
+            Border gridLayer = new Border
+            {
+                Background = gridBg,
                 Padding = new Thickness(24, 18, 24, 22)
             };
 
@@ -138,13 +149,14 @@ namespace PCBoosterSetup
             Grid topBar = new Grid { Background = Brushes.Transparent };
             topBar.Children.Add(new TextBlock
             {
-                Text = isUninstallMode ? "DESINSTALADOR OFICIAL" : "INSTALADOR OFICIAL • v2.0.0",
+                Text = isUninstallMode ? "DESINSTALADOR OFICIAL // NEON GRID" : "INSTALADOR OFICIAL // v2.0.0",
+                FontFamily = new FontFamily("Consolas"),
                 FontSize = 10,
-                FontWeight = FontWeights.SemiBold,
-                Foreground = new SolidColorBrush(Color.FromRgb(140, 140, 140)),
+                FontWeight = FontWeights.Bold,
+                Foreground = new SolidColorBrush(Color.FromRgb(0, 229, 153)),
                 VerticalAlignment = VerticalAlignment.Center
             });
-            Button btnClose = CreateGlassBtn("✕", 26, delegate { this.Close(); });
+            Button btnClose = CreateSecondaryBtn("✕", 26, delegate { this.Close(); });
             btnClose.HorizontalAlignment = HorizontalAlignment.Right;
             topBar.Children.Add(btnClose);
             Grid.SetRow(topBar, 0);
@@ -154,16 +166,16 @@ namespace PCBoosterSetup
             StackPanel headRow = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
             Border badge = new Border
             {
-                Width = 46,
-                Height = 46,
-                CornerRadius = new CornerRadius(14),
-                Background = new SolidColorBrush(Color.FromRgb(242, 242, 242)),
+                Width = 44,
+                Height = 44,
+                CornerRadius = new CornerRadius(2),
+                Background = new SolidColorBrush(Color.FromRgb(0, 229, 153)),
                 Margin = new Thickness(0, 0, 14, 0)
             };
             badge.Child = new System.Windows.Shapes.Path
             {
                 Data = Geometry.Parse("M13 2L3 14h9l-1 8 10-12h-9l1-8z"),
-                Stroke = Brushes.Black,
+                Stroke = new SolidColorBrush(Color.FromRgb(0, 15, 12)),
                 StrokeThickness = 2.2,
                 Width = 22,
                 Height = 22,
@@ -173,18 +185,18 @@ namespace PCBoosterSetup
             StackPanel titles = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
             titles.Children.Add(new TextBlock
             {
-                Text = isUninstallMode ? "Desinstalar PC Booster Pro" : "PC Booster Pro 2.0",
-                FontSize = 20,
-                FontWeight = FontWeights.SemiBold,
-                Foreground = new SolidColorBrush(Color.FromRgb(242, 242, 242))
+                Text = isUninstallMode ? "DESINSTALAR FRAMEX" : "FRAMEX 2.0",
+                FontSize = 19,
+                FontWeight = FontWeights.Bold,
+                Foreground = new SolidColorBrush(Color.FromRgb(238, 246, 243))
             });
             titles.Children.Add(new TextBlock
             {
                 Text = isUninstallMode
                     ? "Remove o aplicativo, atalhos e registro do Painel de Controle."
-                    : "Otimizador Universal de Windows, Jogos & Hardware (Liquid Glass)",
-                FontSize = 11.5,
-                Foreground = new SolidColorBrush(Color.FromRgb(191, 191, 191)),
+                    : "Otimizador de FPS, Windows, Telemetria & Hardware (Neon Grid)",
+                FontSize = 11,
+                Foreground = new SolidColorBrush(Color.FromRgb(143, 168, 160)),
                 Margin = new Thickness(0, 2, 0, 0)
             });
             headRow.Children.Add(badge);
@@ -192,13 +204,13 @@ namespace PCBoosterSetup
             Grid.SetRow(headRow, 1);
             g.Children.Add(headRow);
 
-            // Body Glass Card
+            // Body Swiss Card
             Border bodyCard = new Border
             {
-                Background = new SolidColorBrush(Color.FromArgb(75, 64, 64, 64)),
-                BorderBrush = new SolidColorBrush(Color.FromArgb(55, 191, 191, 191)),
+                Background = new SolidColorBrush(Color.FromRgb(4, 24, 20)),
+                BorderBrush = new SolidColorBrush(Color.FromRgb(18, 51, 43)),
                 BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(16),
+                CornerRadius = new CornerRadius(0),
                 Padding = new Thickness(16, 14, 16, 14),
                 Margin = new Thickness(0, 8, 0, 12)
             };
@@ -210,16 +222,16 @@ namespace PCBoosterSetup
             {
                 panelOptions.Children.Add(new TextBlock
                 {
-                    Text = "Tem certeza que deseja desinstalar o PC Booster Pro?",
+                    Text = "Tem certeza que deseja desinstalar o Framex?",
                     FontSize = 13,
                     FontWeight = FontWeights.SemiBold,
-                    Foreground = new SolidColorBrush(Color.FromRgb(242, 242, 242))
+                    Foreground = new SolidColorBrush(Color.FromRgb(237, 245, 242))
                 });
                 panelOptions.Children.Add(new TextBlock
                 {
                     Text = "Os atalhos da Área de Trabalho e Menu Iniciar, inicialização automática e a entrada em Programas e Recursos serão removidos.",
                     FontSize = 11,
-                    Foreground = new SolidColorBrush(Color.FromRgb(191, 191, 191)),
+                    Foreground = new SolidColorBrush(Color.FromRgb(138, 163, 155)),
                     TextWrapping = TextWrapping.Wrap,
                     Margin = new Thickness(0, 6, 0, 4)
                 });
@@ -234,9 +246,10 @@ namespace PCBoosterSetup
                 panelOptions.Children.Add(chkStartup);
                 panelOptions.Children.Add(new TextBlock
                 {
-                    Text = "Pasta: " + installDir + "  •  Registrado no Painel de Controle",
-                    FontSize = 10,
-                    Foreground = new SolidColorBrush(Color.FromRgb(140, 140, 140)),
+                    Text = "PASTA: " + installDir + "  //  PAINEL DE CONTROLE",
+                    FontFamily = new FontFamily("Consolas"),
+                    FontSize = 9.5,
+                    Foreground = new SolidColorBrush(Color.FromRgb(98, 133, 122)),
                     TextTrimming = TextTrimming.CharacterEllipsis,
                     Margin = new Thickness(0, 6, 0, 0)
                 });
@@ -244,8 +257,8 @@ namespace PCBoosterSetup
 
             bodyStack.Children.Add(panelOptions);
 
-            pbStatus = new ProgressBar { Height = 6, Maximum = 100, Value = 0, Margin = new Thickness(0, 10, 0, 6), Visibility = Visibility.Collapsed };
-            txtStatus = new TextBlock { Text = "", FontSize = 11.5, Foreground = new SolidColorBrush(Color.FromRgb(242, 242, 242)), TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed };
+            pbStatus = new ProgressBar { Height = 5, Maximum = 100, Value = 0, Margin = new Thickness(0, 10, 0, 6), Visibility = Visibility.Collapsed };
+            txtStatus = new TextBlock { Text = "", FontSize = 11.5, Foreground = new SolidColorBrush(Color.FromRgb(237, 245, 242)), TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed };
             bodyStack.Children.Add(pbStatus);
             bodyStack.Children.Add(txtStatus);
 
@@ -255,10 +268,10 @@ namespace PCBoosterSetup
 
             // Footer buttons
             Grid foot = new Grid { VerticalAlignment = VerticalAlignment.Bottom };
-            btnSecondary = CreateGlassBtn("Cancelar", 36, delegate { this.Close(); });
+            btnSecondary = CreateSecondaryBtn("CANCELAR", 36, delegate { this.Close(); });
             btnSecondary.HorizontalAlignment = HorizontalAlignment.Left;
 
-            btnPrimary = CreatePrimaryBtn(isUninstallMode ? "Desinstalar Agora" : "Instalar Agora", 36, delegate {
+            btnPrimary = CreatePrimaryBtn(isUninstallMode ? "DESINSTALAR AGORA" : "INSTALAR AGORA", 36, delegate {
                 if (completed)
                 {
                     if (!isUninstallMode && File.Exists(exePath))
@@ -278,7 +291,8 @@ namespace PCBoosterSetup
             Grid.SetRow(foot, 3);
             g.Children.Add(foot);
 
-            root.Child = g;
+            gridLayer.Child = g;
+            root.Child = gridLayer;
             this.Content = root;
         }
 
@@ -288,37 +302,9 @@ namespace PCBoosterSetup
             {
                 Content = text,
                 Height = h,
-                Foreground = Brushes.Black,
-                FontWeight = FontWeights.SemiBold,
-                FontSize = 12,
-                Cursor = Cursors.Hand,
-                Background = Brushes.Transparent,
-                BorderThickness = new Thickness(0)
-            };
-            ControlTemplate tpl = new ControlTemplate(typeof(Button));
-            FrameworkElementFactory bd = new FrameworkElementFactory(typeof(Border));
-            bd.Name = "bd";
-            bd.SetValue(Border.CornerRadiusProperty, new CornerRadius(h / 2.0));
-            bd.SetValue(Border.BackgroundProperty, new SolidColorBrush(Color.FromRgb(242, 242, 242)));
-            bd.SetValue(Border.PaddingProperty, new Thickness(20, 0, 20, 0));
-            FrameworkElementFactory cp = new FrameworkElementFactory(typeof(ContentPresenter));
-            cp.SetValue(ContentPresenter.HorizontalAlignmentProperty, HorizontalAlignment.Center);
-            cp.SetValue(ContentPresenter.VerticalAlignmentProperty, VerticalAlignment.Center);
-            bd.AppendChild(cp);
-            tpl.VisualTree = bd;
-            btn.Template = tpl;
-            btn.Click += handler;
-            return btn;
-        }
-
-        private Button CreateGlassBtn(string text, int h, RoutedEventHandler handler)
-        {
-            Button btn = new Button
-            {
-                Content = text,
-                Height = h,
-                Foreground = new SolidColorBrush(Color.FromRgb(242, 242, 242)),
-                FontWeight = FontWeights.Medium,
+                Foreground = new SolidColorBrush(Color.FromRgb(0, 15, 12)),
+                FontFamily = new FontFamily("Consolas"),
+                FontWeight = FontWeights.Bold,
                 FontSize = 11.5,
                 Cursor = Cursors.Hand,
                 Background = Brushes.Transparent,
@@ -326,9 +312,45 @@ namespace PCBoosterSetup
             };
             ControlTemplate tpl = new ControlTemplate(typeof(Button));
             FrameworkElementFactory bd = new FrameworkElementFactory(typeof(Border));
-            bd.SetValue(Border.CornerRadiusProperty, new CornerRadius(h / 2.0));
-            bd.SetValue(Border.BackgroundProperty, new SolidColorBrush(Color.FromArgb(80, 64, 64, 64)));
-            bd.SetValue(Border.BorderBrushProperty, new SolidColorBrush(Color.FromArgb(80, 191, 191, 191)));
+            bd.Name = "bd";
+            bd.SetValue(Border.CornerRadiusProperty, new CornerRadius(2));
+            bd.SetValue(Border.BackgroundProperty, new SolidColorBrush(Color.FromRgb(0, 229, 153)));
+            bd.SetValue(Border.PaddingProperty, new Thickness(20, 0, 20, 0));
+            FrameworkElementFactory cp = new FrameworkElementFactory(typeof(ContentPresenter));
+            cp.SetValue(ContentPresenter.HorizontalAlignmentProperty, HorizontalAlignment.Center);
+            cp.SetValue(ContentPresenter.VerticalAlignmentProperty, VerticalAlignment.Center);
+            bd.AppendChild(cp);
+            tpl.VisualTree = bd;
+
+            Trigger over = new Trigger { Property = Button.IsMouseOverProperty, Value = true };
+            over.Setters.Add(new Setter(Border.BackgroundProperty, new SolidColorBrush(Color.FromRgb(51, 236, 176)), "bd"));
+            tpl.Triggers.Add(over);
+
+            btn.Template = tpl;
+            btn.Click += handler;
+            return btn;
+        }
+
+        private Button CreateSecondaryBtn(string text, int h, RoutedEventHandler handler)
+        {
+            Button btn = new Button
+            {
+                Content = text,
+                Height = h,
+                Foreground = new SolidColorBrush(Color.FromRgb(238, 246, 243)),
+                FontFamily = new FontFamily("Consolas"),
+                FontWeight = FontWeights.Bold,
+                FontSize = 11,
+                Cursor = Cursors.Hand,
+                Background = Brushes.Transparent,
+                BorderThickness = new Thickness(0)
+            };
+            ControlTemplate tpl = new ControlTemplate(typeof(Button));
+            FrameworkElementFactory bd = new FrameworkElementFactory(typeof(Border));
+            bd.Name = "bd";
+            bd.SetValue(Border.CornerRadiusProperty, new CornerRadius(2));
+            bd.SetValue(Border.BackgroundProperty, new SolidColorBrush(Color.FromRgb(5, 22, 18)));
+            bd.SetValue(Border.BorderBrushProperty, new SolidColorBrush(Color.FromRgb(29, 66, 57)));
             bd.SetValue(Border.BorderThicknessProperty, new Thickness(1));
             bd.SetValue(Border.PaddingProperty, new Thickness(16, 0, 16, 0));
             FrameworkElementFactory cp = new FrameworkElementFactory(typeof(ContentPresenter));
@@ -336,6 +358,11 @@ namespace PCBoosterSetup
             cp.SetValue(ContentPresenter.VerticalAlignmentProperty, VerticalAlignment.Center);
             bd.AppendChild(cp);
             tpl.VisualTree = bd;
+
+            Trigger over = new Trigger { Property = Button.IsMouseOverProperty, Value = true };
+            over.Setters.Add(new Setter(Border.BorderBrushProperty, new SolidColorBrush(Color.FromRgb(0, 229, 153)), "bd"));
+            tpl.Triggers.Add(over);
+
             btn.Template = tpl;
             btn.Click += handler;
             return btn;
@@ -358,7 +385,7 @@ namespace PCBoosterSetup
             ThreadPool.QueueUserWorkItem(delegate {
                 try
                 {
-                    PerformInstall(installDir, exePath, icoPath, uninstPath, createDesktop, createStart, runAtStartup, delegate(int pct, string msg) {
+                    PerformInstall(ref installDir, ref exePath, ref icoPath, ref uninstPath, createDesktop, createStart, runAtStartup, delegate(int pct, string msg) {
                         Dispatcher.Invoke((Action)delegate {
                             pbStatus.Value = pct;
                             txtStatus.Text = msg;
@@ -368,8 +395,8 @@ namespace PCBoosterSetup
                     Dispatcher.Invoke((Action)delegate {
                         completed = true;
                         pbStatus.Value = 100;
-                        txtStatus.Text = "Instalação concluída com sucesso! O PC Booster Pro já aparece no Painel de Controle (Programas e Recursos) e no Menu Iniciar.";
-                        btnPrimary.Content = "Abrir PC Booster Pro";
+                        txtStatus.Text = "Instalação concluída com sucesso! O Framex já aparece no Painel de Controle (Programas e Recursos) e no Menu Iniciar.";
+                        btnPrimary.Content = "ABRIR FRAMEX";
                         btnPrimary.IsEnabled = true;
                         btnSecondary.Content = "Fechar";
                         btnSecondary.IsEnabled = true;
@@ -378,8 +405,13 @@ namespace PCBoosterSetup
                 catch (Exception ex)
                 {
                     Dispatcher.Invoke((Action)delegate {
-                        txtStatus.Text = "Erro na instalação: " + ex.Message;
-                        btnSecondary.Content = "Fechar";
+                        bool isLocked = (ex is UnauthorizedAccessException || ex is IOException);
+                        txtStatus.Text = isLocked
+                            ? "O Framex está em execução (ou aberto como Administrador). Feche o aplicativo na barra de tarefas / bandeja do sistema e clique em 'TENTAR NOVAMENTE'."
+                            : ("Erro na instalação: " + ex.Message);
+                        btnPrimary.Content = "TENTAR NOVAMENTE";
+                        btnPrimary.IsEnabled = true;
+                        btnSecondary.Content = "FECHAR";
                         btnSecondary.IsEnabled = true;
                     });
                 }
@@ -393,7 +425,7 @@ namespace PCBoosterSetup
             panelOptions.Visibility = Visibility.Collapsed;
             pbStatus.Visibility = Visibility.Visible;
             txtStatus.Visibility = Visibility.Visible;
-            txtStatus.Text = "Removendo PC Booster Pro...";
+            txtStatus.Text = "Removendo Framex...";
             pbStatus.Value = 30;
 
             ThreadPool.QueueUserWorkItem(delegate {
@@ -402,8 +434,8 @@ namespace PCBoosterSetup
                     completed = true;
                     pbStatus.Value = 100;
                     txtStatus.Text = keptDevRepo
-                        ? "PC Booster Pro removido do Painel de Controle, Menu Iniciar e Área de Trabalho (arquivos-fonte .git preservados)."
-                        : "PC Booster Pro foi desinstalado completamente do seu computador.";
+                        ? "Framex removido do Painel de Controle, Menu Iniciar e Área de Trabalho (arquivos-fonte .git preservados)."
+                        : "Framex foi desinstalado completamente do seu computador.";
                     btnPrimary.Content = "Concluir";
                     btnPrimary.IsEnabled = true;
                     btnSecondary.Visibility = Visibility.Collapsed;
@@ -411,7 +443,7 @@ namespace PCBoosterSetup
             });
         }
 
-        public static void PerformInstall(string installDir, string exePath, string icoPath, string uninstPath, bool createDesktop, bool createStart, bool runAtStartup, Action<int, string> progress)
+        public static void PerformInstall(ref string installDir, ref string exePath, ref string icoPath, ref string uninstPath, bool createDesktop, bool createStart, bool runAtStartup, Action<int, string> progress)
         {
             if (progress != null) progress(20, "Encerrando instâncias em execução...");
             KillRunningApp();
@@ -420,8 +452,25 @@ namespace PCBoosterSetup
 
             if (progress != null) progress(40, "Extraindo arquivos do aplicativo...");
             Assembly asm = Assembly.GetExecutingAssembly();
-            ExtractResourceIfPresent(asm, "GameBoosterPro.exe", exePath);
-            ExtractResourceIfPresent(asm, "app.ico", icoPath);
+            try
+            {
+                ExtractResourceIfPresent(asm, "Framex.exe", exePath);
+                ExtractResourceIfPresent(asm, "app.ico", icoPath);
+            }
+            catch (Exception ex)
+            {
+                if (ex is UnauthorizedAccessException || ex is IOException)
+                {
+                    installDir = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "FramexApp");
+                    if (!Directory.Exists(installDir)) Directory.CreateDirectory(installDir);
+                    exePath = System.IO.Path.Combine(installDir, "Framex.exe");
+                    icoPath = System.IO.Path.Combine(installDir, "app.ico");
+                    uninstPath = System.IO.Path.Combine(installDir, "Uninstall.exe");
+                    ExtractResourceIfPresent(asm, "Framex.exe", exePath);
+                    ExtractResourceIfPresent(asm, "app.ico", icoPath);
+                }
+                else throw;
+            }
 
             // Copy self as Uninstall.exe so Control Panel has a native uninstaller
             string selfPath = Process.GetCurrentProcess().MainModule.FileName;
@@ -431,11 +480,11 @@ namespace PCBoosterSetup
             }
 
             if (progress != null) progress(65, "Criando atalhos no Windows...");
-            string desktopLnk = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "PC Booster Pro.lnk");
-            string startLnk = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), @"Microsoft\Windows\Start Menu\Programs\PC Booster Pro.lnk");
+            string desktopLnk = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "Framex.lnk");
+            string startLnk = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), @"Microsoft\Windows\Start Menu\Programs\Framex.lnk");
 
-            if (createDesktop) CreateShortcut(desktopLnk, exePath, installDir, icoPath, "PC Booster Pro - Otimizador de Windows, Jogos & Hardware");
-            if (createStart) CreateShortcut(startLnk, exePath, installDir, icoPath, "PC Booster Pro - Otimizador de Windows, Jogos & Hardware");
+            if (createDesktop) CreateShortcut(desktopLnk, exePath, installDir, icoPath, "Framex - Otimizador de FPS, Windows & Hardware");
+            if (createStart) CreateShortcut(startLnk, exePath, installDir, icoPath, "Framex - Otimizador de FPS, Windows & Hardware");
 
             if (progress != null) progress(85, "Registrando no Painel de Controle (Programas e Recursos)...");
             RegisterInControlPanel(installDir, exePath, icoPath, uninstPath);
@@ -477,13 +526,13 @@ namespace PCBoosterSetup
             catch { }
             int sizeKb = Math.Max(350, (int)(totalBytes / 1024));
 
-            using (RegistryKey rk = Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\Windows\CurrentVersion\Uninstall\PCBoosterPro"))
+            using (RegistryKey rk = Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\Windows\CurrentVersion\Uninstall\Framex"))
             {
                 if (rk != null)
                 {
-                    rk.SetValue("DisplayName", "PC Booster Pro", RegistryValueKind.String);
+                    rk.SetValue("DisplayName", "Framex", RegistryValueKind.String);
                     rk.SetValue("DisplayVersion", "2.0.0", RegistryValueKind.String);
-                    rk.SetValue("Publisher", "PC Booster Studio", RegistryValueKind.String);
+                    rk.SetValue("Publisher", "Framex Studio", RegistryValueKind.String);
                     rk.SetValue("DisplayIcon", File.Exists(icoPath) ? icoPath : exePath, RegistryValueKind.String);
                     rk.SetValue("InstallLocation", installDir, RegistryValueKind.String);
                     rk.SetValue("InstallDate", DateTime.Now.ToString("yyyyMMdd"), RegistryValueKind.String);
@@ -503,9 +552,11 @@ namespace PCBoosterSetup
 
             // Remove shortcuts
             string[] shortcuts = new string[] {
+                System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "Framex.lnk"),
                 System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "PC Booster Pro.lnk"),
                 System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "PC Booster.lnk"),
                 System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "Game Booster Pro.lnk"),
+                System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), @"Microsoft\Windows\Start Menu\Programs\Framex.lnk"),
                 System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), @"Microsoft\Windows\Start Menu\Programs\PC Booster Pro.lnk")
             };
             foreach (string s in shortcuts) try { if (File.Exists(s)) File.Delete(s); } catch { }
@@ -548,10 +599,15 @@ namespace PCBoosterSetup
         {
             try
             {
-                foreach (Process p in Process.GetProcessesByName("GameBoosterPro"))
+                string[] names = new string[] { "Framex", "GameBoosterPro", "PCBoosterPro" };
+                foreach (string n in names)
                 {
-                    try { p.Kill(); p.WaitForExit(1500); } catch { }
+                    foreach (Process p in Process.GetProcessesByName(n))
+                    {
+                        try { p.Kill(); p.WaitForExit(2000); } catch { }
+                    }
                 }
+                Thread.Sleep(300);
             }
             catch { }
         }
@@ -561,9 +617,33 @@ namespace PCBoosterSetup
             using (Stream s = asm.GetManifestResourceStream(resName))
             {
                 if (s == null) return;
-                using (FileStream fs = new FileStream(destPath, FileMode.Create, FileAccess.Write))
+
+                // Clean up any previous .old file
+                string oldPath = destPath + ".old";
+                try { if (File.Exists(oldPath)) File.Delete(oldPath); } catch { }
+
+                // Retry loop + Windows rename-aside fallback if executable is still locked
+                for (int attempt = 0; attempt < 3; attempt++)
                 {
-                    s.CopyTo(fs);
+                    try
+                    {
+                        if (attempt > 0 && File.Exists(destPath))
+                        {
+                            try { File.Move(destPath, oldPath); } catch { }
+                        }
+                        s.Position = 0;
+                        using (FileStream fs = new FileStream(destPath, FileMode.Create, FileAccess.Write, FileShare.None))
+                        {
+                            s.CopyTo(fs);
+                        }
+                        return;
+                    }
+                    catch (Exception)
+                    {
+                        if (attempt == 2) throw;
+                        KillRunningApp();
+                        Thread.Sleep(400);
+                    }
                 }
             }
         }
@@ -600,15 +680,15 @@ namespace PCBoosterSetup
                 }
             }
 
-            string dir = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "GameBoosterPro");
-            string exe = System.IO.Path.Combine(dir, "GameBoosterPro.exe");
+            string dir = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Framex");
+            string exe = System.IO.Path.Combine(dir, "Framex.exe");
             string ico = System.IO.Path.Combine(dir, "app.ico");
             string uninst = System.IO.Path.Combine(dir, "Uninstall.exe");
 
             if (silent)
             {
                 if (uninstall) PerformUninstall(dir, exe, uninst);
-                else PerformInstall(dir, exe, ico, uninst, true, true, false, null);
+                else PerformInstall(ref dir, ref exe, ref ico, ref uninst, true, true, false, null);
                 return;
             }
 

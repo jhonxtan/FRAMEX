@@ -528,8 +528,16 @@ namespace PCBoosterSetup
             catch { }
             int sizeKb = Math.Max(350, (int)(totalBytes / 1024));
 
+            // Register ONLY in HKCU (per-user %LOCALAPPDATA% install) and remove any duplicate HKLM entry
             WriteUninstallKey(Registry.CurrentUser, installDir, exePath, icoPath, uninstPath, sizeKb);
-            try { WriteUninstallKey(Registry.LocalMachine, installDir, exePath, icoPath, uninstPath, sizeKb); } catch { }
+            try
+            {
+                using (RegistryKey unLm = Registry.LocalMachine.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Uninstall", true))
+                {
+                    if (unLm != null) unLm.DeleteSubKeyTree("Framex", false);
+                }
+            }
+            catch { }
             NotifyShellRefresh();
         }
 

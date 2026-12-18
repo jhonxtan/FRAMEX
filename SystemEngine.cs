@@ -1339,7 +1339,214 @@ namespace GameBoosterPro
         // ================= APP UPDATE CHECKER (GITHUB RELEASES API) =================
         public const string CurrentAppVersion = "2.1.0";
 
-        // ================= CORE ISOLATION (P-CORES VS BACKGROUND) =================
+        // ================= CORE ISOLATION (WIN32 GetSystemCpuSetInformation) =================
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern bool GetSystemCpuSetInformation(IntPtr Information, uint BufferLength, out uint ReturnedLength, IntPtr Process, uint Flags);
+
+        private class CpuSetEntry
+        {
+            public byte LogicalIndex;
+            public byte CoreIndex;
+            public byte LlcIndex;
+            public byte EfficiencyClass;
+        }
+
+        public class CpuTopologyInfo
+        {
+            public bool Supported;
+            public bool DetectedViaWin32;
+            public long GameMask;
+            public long BgMask;
+            public int GameThreads;
+            public int BgThreads;
+            public string ModeLabel;
+            public string SummaryLabel;
+        }
+
+        private static CpuTopologyInfo cachedTopology = null;
+
+        public static CpuTopologyInfo DetectCpuTopology(HardwareProfile hw)
+        {
+            if (cachedTopology != null) return cachedTopology;
+
+            CpuTopologyInfo info = new CpuTopologyInfo();
+            int total = Math.Min(64, Environment.ProcessorCount);
+            if (total < 6)
+            {
+                info.Supported = false;
+                info.ModeLabel = "Compacta";
+                info.SummaryLabel = string.Format("CPU com {0} threads — isolamento automático desativado (requer 6+ threads).", total);
+                cachedTopology = info;
+                return info;
+            }
+
+            List<CpuSetEntry> entries = QueryWin32CpuSets();
+            if (entries.Count >= 6)
+            {
+                info.DetectedViaWin32 = true;
+                info.Supported = true;
+
+                // Tier 1: Hybrid CPU (distinct EfficiencyClass -> P-Cores vs E-Cores / Zen4c-5c)
+                byte minEff = 255, maxEff = 0;
+                foreach (CpuSetEntry e in entries)
+                {
+                    if (e.EfficiencyClass < minEff) minEff = e.EfficiencyClass;
+                    if (e.EfficiencyClass > maxEff) maxEff = e.EfficiencyClass;
+                }
+
+                if (maxEff > minEff)
+                {
+                    HashSet<byte> pCores = new HashSet<byte>();
+                    HashSet<byte> eCores = new HashSet<byte>();
+                    foreach (CpuSetEntry e in entries)
+                    {
+                        if (e.LogicalIndex >= 64) continue;
+                        if (e.EfficiencyClass == maxEff)
+                        {
+                            info.GameMask |= (1L << e.LogicalIndex);
+                            info.GameThreads++;
+                            pCores.Add(e.CoreIndex);
+                        }
+                        else
+                        {
+                            info.BgMask |= (1L << e.LogicalIndex);
+                            info.BgThreads++;
+                            eCores.Add(e.CoreIndex);
+                        }
+                    }
+                    info.ModeLabel = "Híbrida (P-Cores / E-Cores)";
+                    info.SummaryLabel = string.Format("Topologia Real (Híbrida): {0}P/{1}T (Jogo) • {2}E/{3}T (Fundo) via Win32 CpuSet.",
+                        pCores.Count, info.GameThreads, eCores.Count, info.BgThreads);
+                    cachedTopology = info;
+                    return info;
+                }
+
+                // Tier 2: Multi-CCD CPU (distinct LastLevelCacheIndex -> CCD0 / 3D V-Cache vs CCD1)
+                List<byte> llcList = new List<byte>();
+                foreach (CpuSetEntry e in entries)
+                    if (!llcList.Contains(e.LlcIndex)) llcList.Add(e.LlcIndex);
+                llcList.Sort();
+
+                if (llcList.Count > 1)
+                {
+                    byte primaryLlc = llcList[0];
+                    HashSet<byte> ccd0Cores = new HashSet<byte>();
+                    HashSet<byte> ccd1Cores = new HashSet<byte>();
+                    foreach (CpuSetEntry e in entries)
+                    {
+                        if (e.LogicalIndex >= 64) continue;
+                        if (e.LlcIndex == primaryLlc)
+                        {
+                            info.GameMask |= (1L << e.LogicalIndex);
+                            info.GameThreads++;
+                            ccd0Cores.Add(e.CoreIndex);
+                        }
+                        else
+                        {
+                            info.BgMask |= (1L << e.LogicalIndex);
+                            info.BgThreads++;
+                            ccd1Cores.Add(e.CoreIndex);
+                        }
+                    }
+                    info.ModeLabel = "Multi-CCD (CCD0 / CCD1)";
+                    info.SummaryLabel = string.Format("Topologia Real (Multi-CCD): CCD0 {0}C/{1}T (Jogo) • CCD1+ {2}C/{3}T (Fundo) via Win32 CpuSet.",
+                        ccd0Cores.Count, info.GameThreads, ccd1Cores.Count, info.BgThreads);
+                    cachedTopology = info;
+                    return info;
+                }
+
+                // Tier 3: Homogeneous Single-CCD CPU (group by physical CoreIndex, reserve last 1-2 physical cores)
+                List<byte> coreIds = new List<byte>();
+                foreach (CpuSetEntry e in entries)
+                    if (!coreIds.Contains(e.CoreIndex)) coreIds.Add(e.CoreIndex);
+                coreIds.Sort();
+
+                int bgCoreCount = coreIds.Count >= 6 ? 2 : 1;
+                int gameCoreCount = Math.Max(2, coreIds.Count - bgCoreCount);
+                HashSet<byte> gameCoreSet = new HashSet<byte>();
+                for (int i = 0; i < gameCoreCount; i++) gameCoreSet.Add(coreIds[i]);
+
+                foreach (CpuSetEntry e in entries)
+                {
+                    if (e.LogicalIndex >= 64) continue;
+                    if (gameCoreSet.Contains(e.CoreIndex))
+                    {
+                        info.GameMask |= (1L << e.LogicalIndex);
+                        info.GameThreads++;
+                    }
+                    else
+                    {
+                        info.BgMask |= (1L << e.LogicalIndex);
+                        info.BgThreads++;
+                    }
+                }
+                info.ModeLabel = "Homogênea";
+                info.SummaryLabel = string.Format("Topologia Real (Homogênea): {0}C/{1}T (Jogo) • {2}C/{3}T (Fundo) via Win32 CpuSet.",
+                    gameCoreCount, info.GameThreads, coreIds.Count - gameCoreCount, info.BgThreads);
+                cachedTopology = info;
+                return info;
+            }
+
+            // Fallback heuristic (legacy Windows < 10)
+            info.Supported = true;
+            info.DetectedViaWin32 = false;
+            int fallbackGame = ComputeGameThreadCount(total, hw);
+            info.GameThreads = fallbackGame;
+            info.BgThreads = total - fallbackGame;
+            for (int i = 0; i < fallbackGame; i++) info.GameMask |= (1L << i);
+            for (int i = fallbackGame; i < total; i++) info.BgMask |= (1L << i);
+            info.ModeLabel = "Heurística";
+            info.SummaryLabel = string.Format("CPU ({0}T): Jogo nos núcleos 0–{1} • Apps de fundo nos núcleos {2}–{3}.",
+                total, fallbackGame - 1, fallbackGame, total - 1);
+            cachedTopology = info;
+            return info;
+        }
+
+        private static List<CpuSetEntry> QueryWin32CpuSets()
+        {
+            List<CpuSetEntry> list = new List<CpuSetEntry>();
+            IntPtr buf = IntPtr.Zero;
+            try
+            {
+                uint reqLen = 0;
+                GetSystemCpuSetInformation(IntPtr.Zero, 0, out reqLen, IntPtr.Zero, 0);
+                if (reqLen == 0) return list;
+
+                buf = Marshal.AllocHGlobal((int)reqLen);
+                uint retLen = 0;
+                if (!GetSystemCpuSetInformation(buf, reqLen, out retLen, IntPtr.Zero, 0)) return list;
+
+                int offset = 0;
+                while (offset + 20 <= (int)retLen)
+                {
+                    int size = Marshal.ReadInt32(buf, offset);
+                    int type = Marshal.ReadInt32(buf, offset + 4);
+                    if (size <= 0) break;
+                    if (type == 0) // CpuSetInformation
+                    {
+                        short group = Marshal.ReadInt16(buf, offset + 12);
+                        if (group == 0)
+                        {
+                            list.Add(new CpuSetEntry
+                            {
+                                LogicalIndex = Marshal.ReadByte(buf, offset + 14),
+                                CoreIndex = Marshal.ReadByte(buf, offset + 15),
+                                LlcIndex = Marshal.ReadByte(buf, offset + 16),
+                                EfficiencyClass = Marshal.ReadByte(buf, offset + 18)
+                            });
+                        }
+                    }
+                    offset += size;
+                }
+            }
+            catch { }
+            finally
+            {
+                if (buf != IntPtr.Zero) Marshal.FreeHGlobal(buf);
+            }
+            return list;
+        }
+
         private static readonly string[] BackgroundAffinityTargets = new string[] {
             "chrome", "msedge", "brave", "opera", "firefox", "Discord", "Spotify",
             "obs64", "obs32", "steamwebhelper", "EpicGamesLauncher", "UnrealCEFSubProcess",
@@ -1349,52 +1556,38 @@ namespace GameBoosterPro
 
         public static string GetCoreIsolationTopologyLabel(HardwareProfile hw)
         {
-            int total = Math.Min(64, Environment.ProcessorCount);
-            if (total < 6) return string.Format("CPU com {0} threads — isolamento automático desativado (requer 6+ threads).", total);
-
-            int gameThreads = ComputeGameThreadCount(total, hw);
-            int bgThreads = total - gameThreads;
-            if (hw != null && hw.IsHybridIntelCpu)
-                return string.Format("Intel Híbrido ({0}T): Jogo nos núcleos 0–{1} (P-Cores) • Apps de fundo nos núcleos {2}–{3} (E-Cores).", total, gameThreads - 1, gameThreads, total - 1);
-            return string.Format("CPU ({0}T): Jogo nos núcleos 0–{1} (Principais) • Apps de fundo isolados nos núcleos {2}–{3}.", total, gameThreads - 1, gameThreads, total - 1);
+            return DetectCpuTopology(hw).SummaryLabel;
         }
 
         private static int ComputeGameThreadCount(int total, HardwareProfile hw)
         {
-            if (total >= 20) return 12; // e.g., i5-13500/13600K (6P/12T + 8E)
-            if (total >= 16) return 12; // e.g., 8C/16T -> 12 main + 4 bg
-            if (total >= 12) return 8;  // e.g., 6C/12T -> 8 main + 4 bg
-            if (total >= 8) return 6;   // e.g., 4C/8T  -> 6 main + 2 bg
-            return total - 2;           // 6T -> 4 main + 2 bg
+            if (total >= 20) return 12;
+            if (total >= 16) return 12;
+            if (total >= 12) return 8;
+            if (total >= 8) return 6;
+            return total - 2;
         }
 
         public static CoreIsolationSummary ApplyCoreIsolation(Process gameProc, HardwareProfile hw)
         {
             CoreIsolationSummary sum = new CoreIsolationSummary();
-            int total = Math.Min(64, Environment.ProcessorCount);
-            if (total < 6)
+            CpuTopologyInfo topo = DetectCpuTopology(hw);
+            if (!topo.Supported || topo.GameMask == 0 || topo.BgMask == 0)
             {
                 sum.Supported = false;
-                sum.Description = "Isolamento requer CPU com 6+ threads lógicos.";
+                sum.Description = topo.SummaryLabel;
                 return sum;
             }
 
             sum.Supported = true;
-            int gameThreads = ComputeGameThreadCount(total, hw);
-            int bgThreads = total - gameThreads;
-            sum.GameThreadCount = gameThreads;
-            sum.BgThreadCount = bgThreads;
-
-            long gameMask = 0;
-            for (int i = 0; i < gameThreads; i++) gameMask |= (1L << i);
-            long bgMask = 0;
-            for (int i = gameThreads; i < total; i++) bgMask |= (1L << i);
+            sum.GameThreadCount = topo.GameThreads;
+            sum.BgThreadCount = topo.BgThreads;
 
             if (gameProc != null)
             {
                 try
                 {
-                    gameProc.ProcessorAffinity = new IntPtr(gameMask);
+                    gameProc.ProcessorAffinity = new IntPtr(topo.GameMask);
                     sum.GameAffinitySet = true;
                 }
                 catch { sum.GameAffinitySet = false; }
@@ -1409,7 +1602,7 @@ namespace GameBoosterPro
                     {
                         try
                         {
-                            p.ProcessorAffinity = new IntPtr(bgMask);
+                            p.ProcessorAffinity = new IntPtr(topo.BgMask);
                             if (!isolatedBgPids.Contains(p.Id)) isolatedBgPids.Add(p.Id);
                             isolatedCount++;
                         }
@@ -1419,8 +1612,8 @@ namespace GameBoosterPro
                 catch { }
             }
             sum.BackgroundAppsIsolated = isolatedCount;
-            sum.Description = string.Format("{0} processos de fundo isolados nos núcleos {1}–{2}; núcleos 0–{3} livres para jogos.",
-                isolatedCount, gameThreads, total - 1, gameThreads - 1);
+            sum.Description = string.Format("{0} processos de fundo isolados ({1}) • {2} threads livres para jogos.",
+                isolatedCount, topo.ModeLabel, topo.GameThreads);
             return sum;
         }
 

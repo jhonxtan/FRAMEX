@@ -113,6 +113,21 @@ namespace GameBoosterPro
         [DllImport("kernel32.dll", SetLastError = true)]
         public static extern bool GetSystemTimes(out long idleTime, out long kernelTime, out long userTime);
 
+        [DllImport("user32.dll", SetLastError = true)]
+        private static extern bool RegisterHotKey(IntPtr hWnd, int id, uint fsModifiers, uint vk);
+
+        [DllImport("user32.dll", SetLastError = true)]
+        private static extern bool UnregisterHotKey(IntPtr hWnd, int id);
+
+        private const int WM_HOTKEY = 0x0312;
+        private const uint MOD_CONTROL = 0x0002;
+        private const uint MOD_SHIFT = 0x0004;
+        private const uint VK_H = 0x48;
+        private const uint VK_B = 0x42;
+        private const int HOTKEY_HUD = 9001;
+        private const int HOTKEY_BOOST = 9002;
+        private IntPtr mainHwnd = IntPtr.Zero;
+
         // Core state
         private HardwareProfile hwProfile;
         private AppSettings appSettings;
@@ -242,6 +257,7 @@ namespace GameBoosterPro
             ApplySwissThemeStyles();
             InitializeComponent();
             InitSystemTray();
+            InitGlobalHotkeys();
             InitTimer();
             UpdateMetrics();
 
@@ -435,10 +451,50 @@ namespace GameBoosterPro
             btnToggleHud.Background = active ? SwissPalette.BrushAccent : SwissPalette.BrushAccentTint;
         }
 
+        private void InitGlobalHotkeys()
+        {
+            this.SourceInitialized += delegate {
+                try
+                {
+                    mainHwnd = new System.Windows.Interop.WindowInteropHelper(this).Handle;
+                    System.Windows.Interop.HwndSource source = System.Windows.Interop.HwndSource.FromHwnd(mainHwnd);
+                    if (source != null) source.AddHook(HotkeyWndProc);
+                    RegisterHotKey(mainHwnd, HOTKEY_HUD, MOD_CONTROL | MOD_SHIFT, VK_H);
+                    RegisterHotKey(mainHwnd, HOTKEY_BOOST, MOD_CONTROL | MOD_SHIFT, VK_B);
+                }
+                catch { }
+            };
+        }
+
+        private IntPtr HotkeyWndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+        {
+            if (msg == WM_HOTKEY)
+            {
+                int id = wParam.ToInt32();
+                if (id == HOTKEY_HUD)
+                {
+                    ToggleHudOverlay();
+                    handled = true;
+                }
+                else if (id == HOTKEY_BOOST)
+                {
+                    ExecuteFullBoost(false);
+                    ShowTrayBalloon("Framex — Super Boost", "Boost executado via atalho Ctrl+Shift+B.", System.Windows.Forms.ToolTipIcon.Info);
+                    handled = true;
+                }
+            }
+            return IntPtr.Zero;
+        }
+
         private void DisposeTray()
         {
             try
             {
+                if (mainHwnd != IntPtr.Zero)
+                {
+                    UnregisterHotKey(mainHwnd, HOTKEY_HUD);
+                    UnregisterHotKey(mainHwnd, HOTKEY_BOOST);
+                }
                 if (trayIcon != null)
                 {
                     trayIcon.Visible = false;
@@ -955,7 +1011,7 @@ namespace GameBoosterPro
                 Cursor = Cursors.Hand,
                 BorderThickness = new Thickness(0),
                 Margin = new Thickness(0, 0, 10, 0),
-                ToolTip = "Mostrar / Ocultar Mini HUD flutuante (Always-on-Top)"
+                ToolTip = "Mostrar / Ocultar Mini HUD flutuante (Atalho global: Ctrl+Shift+H)"
             };
             ControlTemplate hudTpl = new ControlTemplate(typeof(Button));
             FrameworkElementFactory hudBd = new FrameworkElementFactory(typeof(Border));
@@ -2244,6 +2300,7 @@ namespace GameBoosterPro
         private TextBlock txtGpu;
         private TextBlock txtGpuTemp;
         private TextBlock txtRam;
+        private TextBlock txtPing;
         private TextBlock txtNet;
         private Action onQuickBoost;
         private Action onOpenMain;
@@ -2307,6 +2364,12 @@ namespace GameBoosterPro
             TextBlock dummyRamTemp;
             row.Children.Add(CreateHudSegment("M6 2v20 M18 2v20 M2 6h20 M2 18h20", "RAM", out txtRam, "0%", out dummyRamTemp));
             dummyRamTemp.Visibility = Visibility.Collapsed;
+            row.Children.Add(CreateHudDivider());
+
+            // Live Ping segment
+            TextBlock dummyPingTemp;
+            row.Children.Add(CreateHudSegment("M22 12h-4l-3 9L9 3l-3 9H2", "PING", out txtPing, "--", out dummyPingTemp));
+            dummyPingTemp.Visibility = Visibility.Collapsed;
             row.Children.Add(CreateHudDivider());
 
             // Network segment
@@ -2435,6 +2498,21 @@ namespace GameBoosterPro
             {
                 ApplyMiniTemp(txtCpuTemp, sample.CpuTempC);
                 ApplyMiniTemp(txtGpuTemp, sample.GpuTempC);
+                if (txtPing != null)
+                {
+                    if (sample.LivePingMs >= 0)
+                    {
+                        txtPing.Text = string.Format("{0}ms", sample.LivePingMs);
+                        txtPing.Foreground = sample.LivePingMs >= 130
+                            ? new SolidColorBrush(Color.FromRgb(239, 68, 68))
+                            : (sample.LivePingMs >= 70 ? new SolidColorBrush(Color.FromRgb(245, 158, 11)) : SwissPalette.BrushAccent);
+                    }
+                    else
+                    {
+                        txtPing.Text = "--";
+                        txtPing.Foreground = SwissPalette.BrushTextMuted;
+                    }
+                }
                 string dStr = sample.NetDownKbps >= 1024 ? string.Format("{0:F1}M", sample.NetDownKbps / 1024.0) : string.Format("{0:F0}K", sample.NetDownKbps);
                 string uStr = sample.NetUpKbps >= 1024 ? string.Format("{0:F1}M", sample.NetUpKbps / 1024.0) : string.Format("{0:F0}K", sample.NetUpKbps);
                 txtNet.Text = string.Format("↓{0} ↑{1}", dStr, uStr);

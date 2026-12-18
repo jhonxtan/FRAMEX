@@ -263,6 +263,7 @@ namespace GameBoosterPro
         public double GpuTempC = 0;
         public double DiskTempC = 0;
         public double SystemTempC = 0;
+        public int LivePingMs = -1;
     }
 
     public class DnsBenchmarkResult
@@ -778,6 +779,18 @@ namespace GameBoosterPro
 
             // 5. Real-time Hardware Temperatures (CPU, GPU, Disk, System)
             SampleHardwareTemperatures(sample);
+
+            // 6. Lightweight Live Ping (ms) for Mini HUD
+            try
+            {
+                using (Ping pinger = new Ping())
+                {
+                    PingReply rep = pinger.Send("1.1.1.1", 500);
+                    if (rep != null && rep.Status == IPStatus.Success)
+                        sample.LivePingMs = (int)rep.RoundtripTime;
+                }
+            }
+            catch { }
 
             return sample;
         }
@@ -2202,6 +2215,70 @@ namespace GameBoosterPro
             return GetRegDwordEquals(Registry.LocalMachine, @"SYSTEM\CurrentControlSet\Control\Power", "HibernateEnabled", 0);
         }
 
+        public static bool IsNagleDisabled()
+        {
+            try
+            {
+                using (RegistryKey ifaces = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Services\Tcpip\Parameters\Interfaces", false))
+                {
+                    if (ifaces == null) return false;
+                    foreach (string sub in ifaces.GetSubKeyNames())
+                    {
+                        using (RegistryKey rk = ifaces.OpenSubKey(sub, false))
+                        {
+                            if (rk == null) continue;
+                            object ack = rk.GetValue("TcpAckFrequency");
+                            object nodelay = rk.GetValue("TCPNoDelay");
+                            if (ack != null && nodelay != null && Convert.ToInt32(ack) == 1 && Convert.ToInt32(nodelay) == 1)
+                                return true;
+                        }
+                    }
+                }
+            }
+            catch { }
+            return false;
+        }
+
+        public static bool SetNagleDisabled(bool disable)
+        {
+            if (!IsAdministrator()) return false;
+            int updated = 0;
+            try
+            {
+                using (RegistryKey ifaces = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Services\Tcpip\Parameters\Interfaces", false))
+                {
+                    if (ifaces == null) return false;
+                    foreach (string sub in ifaces.GetSubKeyNames())
+                    {
+                        using (RegistryKey rk = ifaces.OpenSubKey(sub, true))
+                        {
+                            if (rk == null) continue;
+                            string dhcp = Convert.ToString(rk.GetValue("DhcpIPAddress"));
+                            object ipObj = rk.GetValue("IPAddress");
+                            bool hasIp = (!string.IsNullOrEmpty(dhcp) && dhcp != "0.0.0.0") || (ipObj != null);
+                            if (!hasIp) continue;
+
+                            if (disable)
+                            {
+                                rk.SetValue("TcpAckFrequency", 1, RegistryValueKind.DWord);
+                                rk.SetValue("TCPNoDelay", 1, RegistryValueKind.DWord);
+                                rk.SetValue("TcpDelAckTicks", 0, RegistryValueKind.DWord);
+                            }
+                            else
+                            {
+                                if (rk.GetValue("TcpAckFrequency") != null) rk.DeleteValue("TcpAckFrequency", false);
+                                if (rk.GetValue("TCPNoDelay") != null) rk.DeleteValue("TCPNoDelay", false);
+                                if (rk.GetValue("TcpDelAckTicks") != null) rk.DeleteValue("TcpDelAckTicks", false);
+                            }
+                            updated++;
+                        }
+                    }
+                }
+            }
+            catch { return false; }
+            return updated > 0;
+        }
+
         public static bool ApplyWinTweak(string id, bool enable)
         {
             switch (id)
@@ -2317,6 +2394,10 @@ namespace GameBoosterPro
                 case "hibernation":
                     if (!IsAdministrator()) return false;
                     return RunCommandSilent("powercfg", enable ? "/h off" : "/h on", 4000);
+
+                case "nagle":
+                    if (!IsAdministrator()) return false;
+                    return SetNagleDisabled(enable);
             }
             return false;
         }
@@ -2363,6 +2444,7 @@ namespace GameBoosterPro
                 case "wsearch": return IsServiceDisabled("WSearch") ? 2 : 1;
                 case "win32prio": return IsForegroundPriorityOptimized() ? 2 : 1;
                 case "hibernation": return IsHibernationDisabled() ? 2 : 1;
+                case "nagle": return IsNagleDisabled() ? 2 : 1;
             }
             return 1;
         }

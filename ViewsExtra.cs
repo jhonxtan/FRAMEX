@@ -236,6 +236,7 @@ namespace GameBoosterPro
             AddWinTweakRow(stack, "telemetry", "M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z M9 12l2 2 4-4", "Reduzir Telemetria & Anúncios", "Desativa ID de publicidade, sugestões e coleta diagnóstica.", false);
             AddWinTweakRow(stack, "mouse1to1", "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M12 2v4 M12 18v4 M2 12h4 M18 12h4", "Precisão 1:1 de Mouse (Sem Aceleração)", "Remove curva de aceleração do ponteiro para mira consistente em FPS.", false);
             AddWinTweakRow(stack, "network", "M5 12.55a11 11 0 0 1 14.08 0 M1.42 9a16 16 0 0 1 21.16 0 M8.53 16.11a6 6 0 0 1 6.95 0 M12 20h.01", "Latência de Rede & DNS [Admin]", "Renova DNS, remove NetworkThrottlingIndex e P2P do Windows Update.", true);
+            AddWinTweakRow(stack, "nagle", "M22 12h-4l-3 9L9 3l-3 9H2", "Desativar Algoritmo de Nagle (TCPNoDelay) [Admin]", "Define TcpAckFrequency=1 e TCPNoDelay=1 na placa de rede para menor latência em jogos FPS.", true);
             AddWinTweakRow(stack, "mmcss", "M4 4h16v16H4z M9 9h6v6H9z M9 1v3 M15 1v3 M9 20v3 M15 20v3 M20 9h3 M20 15h3 M1 9h3 M1 15h3", "Agendador MMCSS de Jogos [Admin]", "Define SystemResponsiveness=0 e GPU Priority=8 no kernel multimídia.", true);
             AddWinTweakRow(stack, "mpo", "M2 3h20v14H2z M8 21h8 M12 17v4", "Desativar MPO (Multi-Plane Overlay) [Admin]", "Recomendado para GPUs AMD e NVIDIA (elimina stutters em Alt+Tab e tela preta).", true);
 
@@ -3107,6 +3108,8 @@ namespace GameBoosterPro
             abSp.Children.Add(new TextBlock { Text = "FRAMEX v" + SystemEngine.CurrentAppVersion + " // NEON GRID EDITION", FontFamily = SwissPalette.FontMono, FontSize = 12.5, FontWeight = FontWeights.Bold, Foreground = SwissPalette.BrushAccent });
             abSp.Children.Add(new TextBlock { Text = "Privilégio: " + (SystemEngine.IsAdministrator() ? "Administrador" : "Usuário Padrão") + "  •  Repositório: github.com/jhonxtan/Framex", FontSize = 11, Foreground = SwissPalette.BrushTextPrimary, Margin = new Thickness(0, 4, 0, 6) });
             abSp.Children.Add(new TextBlock { Text = "Interface Dark-first Minimalism + Neon Grid (#000F0C • #00E599) com ícones Lucide e otimização real de Windows, jogos FPS, CS2, limpeza profunda e hardware.", FontSize = 11, Foreground = SwissPalette.BrushTextSecondary, TextWrapping = TextWrapping.Wrap });
+
+            abSp.Children.Add(new TextBlock { Text = "Atalhos Globais:  Ctrl + Shift + H (Mostrar/Ocultar Mini HUD)  •  Ctrl + Shift + B (Super Boost Instantâneo)", FontFamily = SwissPalette.FontMono, FontSize = 10, FontWeight = FontWeights.Bold, Foreground = SwissPalette.BrushAccent, Margin = new Thickness(0, 8, 0, 0), TextWrapping = TextWrapping.Wrap });
 
             txtUpdateStatus = new TextBlock
             {

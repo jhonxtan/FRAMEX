@@ -135,6 +135,10 @@ namespace GameBoosterPro
         private StackPanel panelMonDisks;
         private StackPanel panelDnsResults;
         private Button btnRunDnsBench;
+        private StackPanel panelWatchdogList;
+        private Button btnToggleWatchdog;
+        private TextBlock txtWatchdogStatus;
+        private TextBlock txtCoreIsoTopology;
 
         // View 8: Settings elements
         private CheckBox chkSetStartup;
@@ -145,6 +149,8 @@ namespace GameBoosterPro
         private CheckBox chkSetKillBloat;
         private CheckBox chkSetTray;
         private CheckBox chkSetAutoGame;
+        private CheckBox chkSetCoreIso;
+        private CheckBox chkSetWatchdog;
         private List<Border> thermalLimitBtns = new List<Border>();
         private int selectedThermalLimit = 85;
         private TextBlock txtUpdateStatus;
@@ -1724,6 +1730,45 @@ namespace GameBoosterPro
             trimRow.Child = tg;
             hwActSp.Children.Add(trimRow);
 
+            // 6. Core Isolation (P-Cores vs Background) Row
+            Border isoRow = CreateSwissRowBorder();
+            isoRow.Margin = new Thickness(0, 6, 0, 0);
+            Grid ig = new Grid();
+            ig.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            ig.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            ig.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            Border isoIco = CreateLucideIconBadge("M4 4h16v16H4z M9 9h6v6H9z M9 1v3 M15 1v3 M9 20v3 M15 20v3", true);
+            Grid.SetColumn(isoIco, 0);
+            ig.Children.Add(isoIco);
+
+            StackPanel isp = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+            isp.Children.Add(new TextBlock { Text = "CPU • Isolamento de Núcleos (P-Cores vs. Fundo)", FontSize = 12, FontWeight = FontWeights.SemiBold, Foreground = SwissPalette.BrushTextPrimary });
+            txtCoreIsoTopology = new TextBlock { Text = SystemEngine.GetCoreIsolationTopologyLabel(hwProfile), FontFamily = SwissPalette.FontMono, FontSize = 9.5, Foreground = SwissPalette.BrushAccent, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 0) };
+            isp.Children.Add(txtCoreIsoTopology);
+            Grid.SetColumn(isp, 1);
+            ig.Children.Add(isp);
+
+            StackPanel isoBtns = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) };
+            Button btnIsoNow = CreatePrimarySwissButton("ISOLAR AGORA", 28, delegate {
+                CoreIsolationSummary res = SystemEngine.ApplyCoreIsolation(null, hwProfile);
+                SetHwInlineFeedback(res.Description);
+                ShowToast(res.Supported ? "Núcleos Isolados" : "Aviso", res.Description, res.Supported);
+            });
+            Button btnIsoRestore = CreateSecondarySwissButton("RESTAURAR", 28, delegate {
+                int r = SystemEngine.RestoreAllCoreAffinities();
+                string msg = string.Format("Afinidade restaurada em {0} processos de fundo.", r);
+                SetHwInlineFeedback(msg);
+                ShowToast("Núcleos Restaurados", msg, true);
+            }, false);
+            btnIsoRestore.Margin = new Thickness(6, 0, 0, 0);
+            isoBtns.Children.Add(btnIsoNow);
+            isoBtns.Children.Add(btnIsoRestore);
+            Grid.SetColumn(isoBtns, 2);
+            ig.Children.Add(isoBtns);
+            isoRow.Child = ig;
+            hwActSp.Children.Add(isoRow);
+
             hwActionsCard.Child = hwActSp;
             stack.Children.Add(hwActionsCard);
 
@@ -1830,6 +1875,8 @@ namespace GameBoosterPro
 
             if (txtHwSubtitle != null)
                 txtHwSubtitle.Text = string.Format("Perfil detectado: {0} ({1}C/{2}T) • {3}", hwProfile.CpuVendorLabel, hwProfile.CpuCores, hwProfile.CpuThreads, hwProfile.GpuVendorLabel);
+            if (txtCoreIsoTopology != null)
+                txtCoreIsoTopology.Text = SystemEngine.GetCoreIsolationTopologyLabel(hwProfile);
 
             if (descHwCoreParking != null && hwProfile.IsHybridIntelCpu)
                 descHwCoreParking.Text = "Atenção (Intel Híbrido): Em CPUs Intel 12ª–14ª gen com P-Cores/E-Cores, o padrão do Windows geralmente funciona melhor com o Intel Thread Director.";
@@ -2395,6 +2442,65 @@ namespace GameBoosterPro
             dnsCard.Child = dnsWrap;
             stack.Children.Add(dnsCard);
 
+            // Stutter Watchdog Card (1% Low Culprit Detector)
+            Border wdCard = CreateModernCard(false);
+            wdCard.Padding = new Thickness(16, 13, 16, 13);
+            wdCard.Margin = new Thickness(0, 0, 0, 12);
+            StackPanel wdWrap = new StackPanel();
+
+            Grid wdHead = new Grid { Margin = new Thickness(0, 0, 0, 8) };
+            wdHead.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            wdHead.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            wdHead.Children.Add(CreateSectionHeader("M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z M12 8v4 M12 16h.01", "STUTTER WATCHDOG // DETECTOR DE LADRÕES DE 1% LOW"));
+
+            StackPanel wdBtns = new StackPanel { Orientation = Orientation.Horizontal };
+            btnToggleWatchdog = CreateSecondarySwissButton("MONITORAR AGORA", 28, delegate {
+                manualWatchdogActive = !manualWatchdogActive;
+                if (manualWatchdogActive)
+                {
+                    SystemEngine.ResetStutterWatchdog();
+                    lastWatchdogResults.Clear();
+                    btnToggleWatchdog.Content = "PAUSAR WATCHDOG";
+                    if (txtWatchdogStatus != null) txtWatchdogStatus.Text = "● ATIVO — rastreando processos em segundo plano que causam picos de CPU/RAM...";
+                    ShowToast("Stutter Watchdog Ativo", "Monitorando picos de processos em segundo plano em tempo real.", true);
+                }
+                else
+                {
+                    btnToggleWatchdog.Content = "MONITORAR AGORA";
+                    if (txtWatchdogStatus != null) txtWatchdogStatus.Text = "Watchdog em standby (ativa automaticamente ao abrir qualquer jogo competitivo).";
+                }
+                RefreshStutterWatchdogUI();
+            }, true);
+
+            Button btnClearWd = CreateSecondarySwissButton("LIMPAR", 28, delegate {
+                SystemEngine.ResetStutterWatchdog();
+                lastWatchdogResults.Clear();
+                RefreshStutterWatchdogUI();
+            }, false);
+            btnClearWd.Margin = new Thickness(6, 0, 0, 0);
+            wdBtns.Children.Add(btnToggleWatchdog);
+            wdBtns.Children.Add(btnClearWd);
+            Grid.SetColumn(wdBtns, 1);
+            wdHead.Children.Add(wdBtns);
+            wdWrap.Children.Add(wdHead);
+
+            txtWatchdogStatus = new TextBlock
+            {
+                Text = "Ativa automaticamente durante partidas (ou clique em 'MONITORAR AGORA' para testar ao vivo).",
+                FontFamily = SwissPalette.FontMono,
+                FontSize = 9.5,
+                Foreground = SwissPalette.BrushTextMuted,
+                Margin = new Thickness(0, 0, 0, 8),
+                TextWrapping = TextWrapping.Wrap
+            };
+            wdWrap.Children.Add(txtWatchdogStatus);
+
+            panelWatchdogList = new StackPanel();
+            wdWrap.Children.Add(panelWatchdogList);
+            wdCard.Child = wdWrap;
+            stack.Children.Add(wdCard);
+            RefreshStutterWatchdogUI();
+
             // Live Multi-Series Waveform Chart (CPU + RAM + GPU)
             Border chartCard = CreateModernCard(false);
             chartCard.Padding = new Thickness(16, 13, 16, 13);
@@ -2453,6 +2559,84 @@ namespace GameBoosterPro
 
             viewPanels.Add(view);
             return view;
+        }
+
+        private void RefreshStutterWatchdogUI()
+        {
+            if (panelWatchdogList == null) return;
+            panelWatchdogList.Children.Clear();
+
+            if (lastWatchdogResults == null || lastWatchdogResults.Count == 0)
+            {
+                panelWatchdogList.Children.Add(new TextBlock
+                {
+                    Text = "Nenhum vilão de 1% Low detectado até o momento.",
+                    FontSize = 11,
+                    Foreground = SwissPalette.BrushTextSecondary
+                });
+                return;
+            }
+
+            int shown = 0;
+            foreach (StutterCulpritItem c in lastWatchdogResults)
+            {
+                StutterCulpritItem item = c;
+                Border row = CreateSwissRowBorder();
+                row.BorderBrush = item.PeakCpuPercent >= 18 ? new SolidColorBrush(Color.FromRgb(239, 68, 68)) : SwissPalette.BrushBorderStrong;
+                row.Margin = new Thickness(0, 0, 0, 5);
+
+                Grid g = new Grid();
+                g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+                Border ico = CreateLucideIconBadge("M22 12h-4l-3 9L9 3l-3 9H2", item.PeakCpuPercent >= 18);
+                Grid.SetColumn(ico, 0);
+                g.Children.Add(ico);
+
+                StackPanel info = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+                info.Children.Add(new TextBlock { Text = item.ProcessName, FontSize = 11.5, FontWeight = FontWeights.SemiBold, Foreground = SwissPalette.BrushTextPrimary });
+                info.Children.Add(new TextBlock
+                {
+                    Text = string.Format("{0} pico(s) • Pico CPU: {1:F1}% • RAM: {2} MB • Último: {3}", item.SpikeCount, item.PeakCpuPercent, item.PeakRamMb, item.LastSeenTime),
+                    FontFamily = SwissPalette.FontMono,
+                    FontSize = 9.5,
+                    Foreground = SwissPalette.BrushAccent
+                });
+                Grid.SetColumn(info, 1);
+                g.Children.Add(info);
+
+                StackPanel act = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0) };
+                bool alreadySilenced = appSettings.CustomKillOnBoost != null && appSettings.CustomKillOnBoost.Contains(item.ProcessName);
+                Button btnSilence = CreateSecondarySwissButton(alreadySilenced ? "NA LISTA AUTO-KILL" : "SILENCIAR EM JOGOS", 24, delegate {
+                    if (appSettings.CustomKillOnBoost == null) appSettings.CustomKillOnBoost = new List<string>();
+                    if (!appSettings.CustomKillOnBoost.Contains(item.ProcessName))
+                    {
+                        appSettings.CustomKillOnBoost.Add(item.ProcessName);
+                        appSettings.Save();
+                        ShowToast("Adicionado ao Auto-Boost", item.ProcessName + " será encerrado automaticamente ao abrir jogos.", true);
+                        RefreshStutterWatchdogUI();
+                    }
+                }, !alreadySilenced);
+                Button btnKillNow = CreateSecondarySwissButton("ENCERRAR", 24, delegate {
+                    try
+                    {
+                        foreach (Process p in Process.GetProcessesByName(item.ProcessName)) try { p.Kill(); } catch { }
+                        ShowToast("Processo Encerrado", item.ProcessName + " foi finalizado.", true);
+                    }
+                    catch { ShowToast("Protegido", "Processo exige Modo Administrador.", false); }
+                }, false);
+                btnKillNow.Margin = new Thickness(6, 0, 0, 0);
+                act.Children.Add(btnSilence);
+                act.Children.Add(btnKillNow);
+                Grid.SetColumn(act, 2);
+                g.Children.Add(act);
+
+                row.Child = g;
+                panelWatchdogList.Children.Add(row);
+                shown++;
+                if (shown >= 6) break;
+            }
         }
 
         private void ExportDiagnosticReport()
@@ -2827,6 +3011,8 @@ namespace GameBoosterPro
             chkSetStartup = CreateSettingsToggle("M18.36 6.64a9 9 0 1 1-12.73 0 M12 2v10", "Iniciar automaticamente com o Windows", appSettings.StartWithWindows);
             chkSetTray = CreateSettingsToggle("M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2z M9 15h6", "Minimizar para a bandeja do sistema (System Tray) ao fechar", appSettings.MinimizeToTray);
             chkSetAutoGame = CreateSettingsToggle("M6 12h4 M8 10v4 M15 13h.01 M18 11h.01 M2 12a10 10 0 0 0 20 0c0-4.42-3-8-8-8H10c-5 0-8 3.58-8 8z", "Auto-Boost automático ao detectar jogos (CS2, Valorant, Fortnite...)", appSettings.AutoBoostOnGameLaunch);
+            chkSetCoreIso = CreateSettingsToggle("M4 4h16v16H4z M9 9h6v6H9z M9 1v3 M15 1v3 M9 20v3 M15 20v3", "Isolamento automático de núcleos (Jogo nos P-Cores • Fundo nos E-Cores)", appSettings.AutoIsolateGameCores);
+            chkSetWatchdog = CreateSettingsToggle("M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z M12 8v4 M12 16h.01", "Stutter Watchdog — detectar processos ladrões de 1% Low durante partidas", appSettings.EnableStutterWatchdog);
             chkSetCs2Prio = CreateSettingsToggle("M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8z", "Elevar prioridade do Counter-Strike 2 (Acima do Normal)", appSettings.AutoBoostCs2Priority);
             chkSetPowerPlan = CreateSettingsToggle("M13 2L3 14h9l-1 8 10-12h-9l1-8z", "Ativar melhor plano de energia de Alto Desempenho durante o Boost", appSettings.ForceHighPerfPowerPlan);
             chkSetClearRam = CreateSettingsToggle("M6 2v20 M18 2v20 M2 6h20 M2 18h20", "Esvaziar RAM inativa ao executar Super Boost", appSettings.ClearRamOnBoost);
@@ -2836,6 +3022,8 @@ namespace GameBoosterPro
             content.Children.Add(chkSetStartup);
             content.Children.Add(chkSetTray);
             content.Children.Add(chkSetAutoGame);
+            content.Children.Add(chkSetCoreIso);
+            content.Children.Add(chkSetWatchdog);
             content.Children.Add(chkSetCs2Prio);
             content.Children.Add(chkSetPowerPlan);
             content.Children.Add(chkSetClearRam);
@@ -2879,6 +3067,8 @@ namespace GameBoosterPro
                 appSettings.StartWithWindows = chkSetStartup.IsChecked == true;
                 appSettings.MinimizeToTray = chkSetTray.IsChecked == true;
                 appSettings.AutoBoostOnGameLaunch = chkSetAutoGame.IsChecked == true;
+                appSettings.AutoIsolateGameCores = chkSetCoreIso.IsChecked == true;
+                appSettings.EnableStutterWatchdog = chkSetWatchdog.IsChecked == true;
                 appSettings.AutoBoostCs2Priority = chkSetCs2Prio.IsChecked == true;
                 appSettings.ForceHighPerfPowerPlan = chkSetPowerPlan.IsChecked == true;
                 appSettings.ClearRamOnBoost = chkSetClearRam.IsChecked == true;

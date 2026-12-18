@@ -109,7 +109,10 @@ namespace GameBoosterPro
         public bool KillBloatOnBoost = true;
         public bool MinimizeToTray = true;
         public bool AutoBoostOnGameLaunch = true;
+        public bool AutoIsolateGameCores = true;
+        public bool EnableStutterWatchdog = true;
         public int ThermalAlertThresholdC = 85; // 0 = disabled
+        public List<string> CustomKillOnBoost = new List<string>();
 
         private static string ConfigPath
         {
@@ -148,6 +151,17 @@ namespace GameBoosterPro
                         else if (k == "KillBloatOnBoost") s.KillBloatOnBoost = bv;
                         else if (k == "MinimizeToTray") s.MinimizeToTray = bv;
                         else if (k == "AutoBoostOnGameLaunch") s.AutoBoostOnGameLaunch = bv;
+                        else if (k == "AutoIsolateGameCores") s.AutoIsolateGameCores = bv;
+                        else if (k == "EnableStutterWatchdog") s.EnableStutterWatchdog = bv;
+                        else if (k == "CustomKillOnBoost" && !string.IsNullOrEmpty(v))
+                        {
+                            foreach (string item in v.Split(new char[] { ',' }, StringSplitOptions.RemoveEmptyEntries))
+                            {
+                                string trimmed = item.Trim();
+                                if (!string.IsNullOrEmpty(trimmed) && !s.CustomKillOnBoost.Contains(trimmed))
+                                    s.CustomKillOnBoost.Add(trimmed);
+                            }
+                        }
                         else if (k == "ThermalAlertThresholdC")
                         {
                             int tVal;
@@ -175,7 +189,11 @@ namespace GameBoosterPro
                 sb.AppendLine("KillBloatOnBoost=" + (KillBloatOnBoost ? "1" : "0"));
                 sb.AppendLine("MinimizeToTray=" + (MinimizeToTray ? "1" : "0"));
                 sb.AppendLine("AutoBoostOnGameLaunch=" + (AutoBoostOnGameLaunch ? "1" : "0"));
+                sb.AppendLine("AutoIsolateGameCores=" + (AutoIsolateGameCores ? "1" : "0"));
+                sb.AppendLine("EnableStutterWatchdog=" + (EnableStutterWatchdog ? "1" : "0"));
                 sb.AppendLine("ThermalAlertThresholdC=" + ThermalAlertThresholdC);
+                if (CustomKillOnBoost != null && CustomKillOnBoost.Count > 0)
+                    sb.AppendLine("CustomKillOnBoost=" + string.Join(",", CustomKillOnBoost.ToArray()));
                 File.WriteAllText(ConfigPath, sb.ToString(), Encoding.UTF8);
 
                 // Apply startup registry
@@ -284,6 +302,25 @@ namespace GameBoosterPro
         public string ReleaseUrl;
         public string DownloadUrl;
         public string Message;
+    }
+
+    public class StutterCulpritItem
+    {
+        public string ProcessName;
+        public int SpikeCount;
+        public double PeakCpuPercent;
+        public long PeakRamMb;
+        public string LastSeenTime;
+    }
+
+    public class CoreIsolationSummary
+    {
+        public bool Supported;
+        public int GameThreadCount;
+        public int BgThreadCount;
+        public int BackgroundAppsIsolated;
+        public bool GameAffinitySet;
+        public string Description;
     }
 
     public static class SystemEngine
@@ -1300,7 +1337,186 @@ namespace GameBoosterPro
         }
 
         // ================= APP UPDATE CHECKER (GITHUB RELEASES API) =================
-        public const string CurrentAppVersion = "2.0.0";
+        public const string CurrentAppVersion = "2.1.0";
+
+        // ================= CORE ISOLATION (P-CORES VS BACKGROUND) =================
+        private static readonly string[] BackgroundAffinityTargets = new string[] {
+            "chrome", "msedge", "brave", "opera", "firefox", "Discord", "Spotify",
+            "obs64", "obs32", "steamwebhelper", "EpicGamesLauncher", "UnrealCEFSubProcess",
+            "OneDrive", "Teams", "WhatsApp", "Code", "SearchHost"
+        };
+        private static List<int> isolatedBgPids = new List<int>();
+
+        public static string GetCoreIsolationTopologyLabel(HardwareProfile hw)
+        {
+            int total = Math.Min(64, Environment.ProcessorCount);
+            if (total < 6) return string.Format("CPU com {0} threads — isolamento automático desativado (requer 6+ threads).", total);
+
+            int gameThreads = ComputeGameThreadCount(total, hw);
+            int bgThreads = total - gameThreads;
+            if (hw != null && hw.IsHybridIntelCpu)
+                return string.Format("Intel Híbrido ({0}T): Jogo nos núcleos 0–{1} (P-Cores) • Apps de fundo nos núcleos {2}–{3} (E-Cores).", total, gameThreads - 1, gameThreads, total - 1);
+            return string.Format("CPU ({0}T): Jogo nos núcleos 0–{1} (Principais) • Apps de fundo isolados nos núcleos {2}–{3}.", total, gameThreads - 1, gameThreads, total - 1);
+        }
+
+        private static int ComputeGameThreadCount(int total, HardwareProfile hw)
+        {
+            if (total >= 20) return 12; // e.g., i5-13500/13600K (6P/12T + 8E)
+            if (total >= 16) return 12; // e.g., 8C/16T -> 12 main + 4 bg
+            if (total >= 12) return 8;  // e.g., 6C/12T -> 8 main + 4 bg
+            if (total >= 8) return 6;   // e.g., 4C/8T  -> 6 main + 2 bg
+            return total - 2;           // 6T -> 4 main + 2 bg
+        }
+
+        public static CoreIsolationSummary ApplyCoreIsolation(Process gameProc, HardwareProfile hw)
+        {
+            CoreIsolationSummary sum = new CoreIsolationSummary();
+            int total = Math.Min(64, Environment.ProcessorCount);
+            if (total < 6)
+            {
+                sum.Supported = false;
+                sum.Description = "Isolamento requer CPU com 6+ threads lógicos.";
+                return sum;
+            }
+
+            sum.Supported = true;
+            int gameThreads = ComputeGameThreadCount(total, hw);
+            int bgThreads = total - gameThreads;
+            sum.GameThreadCount = gameThreads;
+            sum.BgThreadCount = bgThreads;
+
+            long gameMask = 0;
+            for (int i = 0; i < gameThreads; i++) gameMask |= (1L << i);
+            long bgMask = 0;
+            for (int i = gameThreads; i < total; i++) bgMask |= (1L << i);
+
+            if (gameProc != null)
+            {
+                try
+                {
+                    gameProc.ProcessorAffinity = new IntPtr(gameMask);
+                    sum.GameAffinitySet = true;
+                }
+                catch { sum.GameAffinitySet = false; }
+            }
+
+            int isolatedCount = 0;
+            foreach (string name in BackgroundAffinityTargets)
+            {
+                try
+                {
+                    foreach (Process p in Process.GetProcessesByName(name))
+                    {
+                        try
+                        {
+                            p.ProcessorAffinity = new IntPtr(bgMask);
+                            if (!isolatedBgPids.Contains(p.Id)) isolatedBgPids.Add(p.Id);
+                            isolatedCount++;
+                        }
+                        catch { }
+                    }
+                }
+                catch { }
+            }
+            sum.BackgroundAppsIsolated = isolatedCount;
+            sum.Description = string.Format("{0} processos de fundo isolados nos núcleos {1}–{2}; núcleos 0–{3} livres para jogos.",
+                isolatedCount, gameThreads, total - 1, gameThreads - 1);
+            return sum;
+        }
+
+        public static int RestoreAllCoreAffinities()
+        {
+            int total = Math.Min(64, Environment.ProcessorCount);
+            long allMask = 0;
+            for (int i = 0; i < total; i++) allMask |= (1L << i);
+            IntPtr fullAffinity = new IntPtr(allMask);
+
+            int restored = 0;
+            foreach (int pid in isolatedBgPids)
+            {
+                try
+                {
+                    Process p = Process.GetProcessById(pid);
+                    p.ProcessorAffinity = fullAffinity;
+                    restored++;
+                }
+                catch { }
+            }
+            isolatedBgPids.Clear();
+            return restored;
+        }
+
+        // ================= STUTTER WATCHDOG (1% LOW CULPRIT DETECTOR) =================
+        private static Dictionary<int, TimeSpan> prevProcCpuTimes = new Dictionary<int, TimeSpan>();
+        private static DateTime prevWatchdogUtc = DateTime.MinValue;
+        private static Dictionary<string, StutterCulpritItem> watchdogCulprits = new Dictionary<string, StutterCulpritItem>(StringComparer.OrdinalIgnoreCase);
+
+        public static void ResetStutterWatchdog()
+        {
+            prevProcCpuTimes.Clear();
+            watchdogCulprits.Clear();
+            prevWatchdogUtc = DateTime.MinValue;
+        }
+
+        public static List<StutterCulpritItem> SampleStutterWatchdog(Process[] allProcs, string activeGameName)
+        {
+            DateTime now = DateTime.UtcNow;
+            double dtMs = prevWatchdogUtc == DateTime.MinValue ? 0 : (now - prevWatchdogUtc).TotalMilliseconds;
+            int logicalCpus = Math.Max(1, Environment.ProcessorCount);
+            int myPid = Process.GetCurrentProcess().Id;
+
+            Dictionary<int, TimeSpan> nextTimes = new Dictionary<int, TimeSpan>();
+            foreach (Process p in allProcs)
+            {
+                try
+                {
+                    if (p.Id == myPid || p.Id == 0 || p.Id == 4) continue;
+                    string name = p.ProcessName;
+                    if (string.IsNullOrEmpty(name)) continue;
+                    if (name.Equals("Idle", StringComparison.OrdinalIgnoreCase)
+                        || name.Equals("System", StringComparison.OrdinalIgnoreCase)
+                        || name.Equals("Registry", StringComparison.OrdinalIgnoreCase)
+                        || name.Equals("Memory Compression", StringComparison.OrdinalIgnoreCase)) continue;
+                    if (!string.IsNullOrEmpty(activeGameName) && name.Equals(activeGameName, StringComparison.OrdinalIgnoreCase)) continue;
+
+                    TimeSpan curCpu = p.TotalProcessorTime;
+                    nextTimes[p.Id] = curCpu;
+
+                    if (dtMs > 400 && prevProcCpuTimes.ContainsKey(p.Id))
+                    {
+                        double cpuDeltaMs = (curCpu - prevProcCpuTimes[p.Id]).TotalMilliseconds;
+                        double cpuPct = (cpuDeltaMs / (dtMs * logicalCpus)) * 100.0;
+                        long ramMb = p.WorkingSet64 / (1024 * 1024);
+
+                        // Flag process as a 1% Low stutter culprit if it spikes CPU >= 8% or combines high RAM + CPU >= 3.5%
+                        if (cpuPct >= 8.0 || (ramMb >= 800 && cpuPct >= 3.5))
+                        {
+                            StutterCulpritItem item;
+                            if (!watchdogCulprits.TryGetValue(name, out item))
+                            {
+                                item = new StutterCulpritItem { ProcessName = name, SpikeCount = 0, PeakCpuPercent = 0, PeakRamMb = 0 };
+                                watchdogCulprits[name] = item;
+                            }
+                            item.SpikeCount++;
+                            if (cpuPct > item.PeakCpuPercent) item.PeakCpuPercent = cpuPct;
+                            if (ramMb > item.PeakRamMb) item.PeakRamMb = ramMb;
+                            item.LastSeenTime = DateTime.Now.ToString("HH:mm:ss");
+                        }
+                    }
+                }
+                catch { }
+            }
+
+            prevProcCpuTimes = nextTimes;
+            prevWatchdogUtc = now;
+
+            List<StutterCulpritItem> list = new List<StutterCulpritItem>(watchdogCulprits.Values);
+            list.Sort(delegate(StutterCulpritItem a, StutterCulpritItem b) {
+                int c = b.SpikeCount.CompareTo(a.SpikeCount);
+                return c != 0 ? c : b.PeakCpuPercent.CompareTo(a.PeakCpuPercent);
+            });
+            return list;
+        }
         public const string RepoReleasesUrl = "https://github.com/jhonxtan/Framex/releases";
         private const string RepoApiLatestRelease = "https://api.github.com/repos/jhonxtan/Framex/releases/latest";
 

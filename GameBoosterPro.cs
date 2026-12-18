@@ -212,6 +212,8 @@ namespace GameBoosterPro
         private bool forceExit = false;
         private bool trayTipShown = false;
         private string activeAutoBoostGame = null;
+        private bool manualWatchdogActive = false;
+        private List<StutterCulpritItem> lastWatchdogResults = new List<StutterCulpritItem>();
         private DateTime lastThermalAlertUtc = DateTime.MinValue;
         private static readonly string[] WatchedGameProcesses = new string[] {
             "cs2", "VALORANT-Win64-Shipping", "FortniteClient-Win64-Shipping",
@@ -488,14 +490,48 @@ namespace GameBoosterPro
             {
                 activeAutoBoostGame = detected.ProcessName;
                 try { detected.PriorityClass = ProcessPriorityClass.AboveNormal; } catch { }
+
+                string isoNote = "";
+                if (appSettings.AutoIsolateGameCores)
+                {
+                    CoreIsolationSummary iso = SystemEngine.ApplyCoreIsolation(detected, hwProfile);
+                    if (iso.Supported) isoNote = string.Format(" • {0} apps isolados nos núcleos secundários", iso.BackgroundAppsIsolated);
+                }
+
+                if (appSettings.EnableStutterWatchdog)
+                {
+                    SystemEngine.ResetStutterWatchdog();
+                    lastWatchdogResults.Clear();
+                }
+
                 ExecuteFullBoost(false);
-                ShowTrayBalloon("Auto-Boost Ativado", string.Format("Jogo detectado ({0}): RAM liberada, DNS renovado e prioridade elevada.", activeAutoBoostGame), System.Windows.Forms.ToolTipIcon.Info);
+                ShowTrayBalloon("Auto-Boost Ativado", string.Format("Jogo detectado ({0}): RAM liberada, prioridade elevada{1}.", activeAutoBoostGame, isoNote), System.Windows.Forms.ToolTipIcon.Info);
             }
             else if (detected == null && activeAutoBoostGame != null)
             {
                 string ended = activeAutoBoostGame;
                 activeAutoBoostGame = null;
-                ShowToast("Partida Encerrada", ended + " fechado. Auto-Boost pronto para o próximo jogo.", true);
+                if (appSettings.AutoIsolateGameCores) SystemEngine.RestoreAllCoreAffinities();
+
+                if (appSettings.EnableStutterWatchdog && lastWatchdogResults.Count > 0)
+                {
+                    StutterCulpritItem top = lastWatchdogResults[0];
+                    string summary = string.Format("{0} encerrado • Stutter Watchdog flagrou {1} vilão(ões): {2} ({3} picos, {4:F0}% CPU). Veja na aba Monitor!",
+                        ended, lastWatchdogResults.Count, top.ProcessName, top.SpikeCount, top.PeakCpuPercent);
+                    ShowToast("Relatório Pós-Partida", summary, false);
+                    ShowTrayBalloon("Stutter Watchdog — Pós-Partida", summary, System.Windows.Forms.ToolTipIcon.Warning);
+                }
+                else
+                {
+                    ShowToast("Partida Encerrada", ended + " fechado. Núcleos restaurados e Auto-Boost pronto.", true);
+                }
+            }
+
+            // Sample Stutter Watchdog when a game is running OR manual live mode is toggled on
+            if ((appSettings.EnableStutterWatchdog && activeAutoBoostGame != null) || manualWatchdogActive)
+            {
+                lastWatchdogResults = SystemEngine.SampleStutterWatchdog(allProcs, activeAutoBoostGame);
+                RefreshStutterWatchdogUI();
             }
         }
 
@@ -2109,7 +2145,12 @@ namespace GameBoosterPro
             ThreadPool.QueueUserWorkItem(delegate {
                 if (appSettings.KillBloatOnBoost)
                 {
-                    string[] targets = new string[] { "EpicGamesLauncher", "UnrealCEFSubProcess", "EADesktop", "EALocalHostSvc", "DubbingAI", "OneDrive" };
+                    List<string> targets = new List<string>(new string[] { "EpicGamesLauncher", "UnrealCEFSubProcess", "EADesktop", "EALocalHostSvc", "DubbingAI", "OneDrive" });
+                    if (appSettings.CustomKillOnBoost != null)
+                    {
+                        foreach (string c in appSettings.CustomKillOnBoost)
+                            if (!targets.Contains(c)) targets.Add(c);
+                    }
                     foreach (string t in targets)
                     {
                         try

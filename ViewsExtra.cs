@@ -150,6 +150,7 @@ namespace GameBoosterPro
         private CheckBox chkSetTray;
         private CheckBox chkSetAutoGame;
         private CheckBox chkSetCoreIso;
+        private CheckBox chkSetGameAffinity;
         private CheckBox chkSetWatchdog;
         private List<Border> thermalLimitBtns = new List<Border>();
         private int selectedThermalLimit = 85;
@@ -888,11 +889,20 @@ namespace GameBoosterPro
             foreach (DetectedGameItem game in games)
             {
                 DetectedGameItem gItem = game;
+                string procName = System.IO.Path.GetFileNameWithoutExtension(gItem.ExePath);
+                long savedMask = 0;
+                bool hasCustomAffinity = appSettings != null && appSettings.GameCpuAffinities != null &&
+                    appSettings.GameCpuAffinities.TryGetValue(procName, out savedMask) && savedMask > 0;
+                string affinityLabel = hasCustomAffinity
+                    ? "AFINIDADE CPU: " + SystemEngine.FormatCpuAffinityMask(savedMask) + (appSettings.ApplyGameAffinitiesOnStartup ? " • Salva p/ inicialização" : "")
+                    : "AFINIDADE CPU: Padrão (Todos os núcleos)";
+
                 Border rowB = CreateSwissRowBorder();
                 rowB.Margin = new Thickness(0, 3, 0, 3);
                 Grid g = new Grid();
                 g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
                 g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
                 g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(155) });
 
                 Border gIco = CreateLucideIconBadge("M6 12h4 M8 10v4 M15 13h.01 M18 11h.01 M2 12a10 10 0 0 0 20 0c0-4.42-3-8-8-8H10c-5 0-8 3.58-8 8z", gItem.HighPerfGpuEnabled);
@@ -902,19 +912,314 @@ namespace GameBoosterPro
                 StackPanel info = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
                 info.Children.Add(new TextBlock { Text = gItem.Name, FontSize = 12, FontWeight = FontWeights.SemiBold, Foreground = SwissPalette.BrushTextPrimary });
                 info.Children.Add(new TextBlock { Text = gItem.ExePath, FontFamily = SwissPalette.FontMono, FontSize = 9.5, Foreground = SwissPalette.BrushTextMuted, TextTrimming = TextTrimming.CharacterEllipsis });
+                info.Children.Add(new TextBlock { Text = affinityLabel, FontFamily = SwissPalette.FontMono, FontSize = 9.5, Foreground = hasCustomAffinity ? SwissPalette.BrushAccent : SwissPalette.BrushTextSecondary, Margin = new Thickness(0, 2, 0, 0) });
+
+                if (hasCustomAffinity)
+                {
+                    int totalThreads = Math.Min(64, Math.Max(1, Environment.ProcessorCount));
+                    WrapPanel cpuPreview = new WrapPanel { Margin = new Thickness(0, 4, 0, 0) };
+                    for (int ci = 0; ci < totalThreads; ci++)
+                    {
+                        bool isOn = (savedMask & (1L << ci)) != 0;
+                        Border miniCpu = new Border
+                        {
+                            MinWidth = 17,
+                            Height = 15,
+                            Padding = new Thickness(3, 0, 3, 0),
+                            Margin = new Thickness(0, 1, 3, 1),
+                            CornerRadius = new CornerRadius(2),
+                            Background = isOn ? SwissPalette.BrushAccent : SwissPalette.BrushPrimaryBg,
+                            BorderBrush = isOn ? SwissPalette.BrushAccent : SwissPalette.BrushBorderHairline,
+                            BorderThickness = new Thickness(1),
+                            ToolTip = "CPU " + ci + (isOn ? " (Selecionada)" : " (Desativada)")
+                        };
+                        miniCpu.Child = new TextBlock
+                        {
+                            Text = ci.ToString(),
+                            FontFamily = SwissPalette.FontMono,
+                            FontSize = 8.5,
+                            FontWeight = isOn ? FontWeights.Bold : FontWeights.Normal,
+                            Foreground = isOn ? SwissPalette.BrushPrimaryBg : SwissPalette.BrushTextMuted,
+                            HorizontalAlignment = HorizontalAlignment.Center,
+                            VerticalAlignment = VerticalAlignment.Center
+                        };
+                        cpuPreview.Children.Add(miniCpu);
+                    }
+                    info.Children.Add(cpuPreview);
+                }
+
                 Grid.SetColumn(info, 1);
                 g.Children.Add(info);
+
+                Button btnAffinity = hasCustomAffinity
+                    ? CreatePrimarySwissButton(SystemEngine.FormatCpuAffinityBadge(savedMask), 26, delegate { ShowGameAffinityDialog(gItem); })
+                    : CreateSecondarySwissButton("AFINIDADE CPU", 26, delegate { ShowGameAffinityDialog(gItem); }, false);
+                btnAffinity.Margin = new Thickness(8, 0, 8, 0);
+                btnAffinity.VerticalAlignment = VerticalAlignment.Center;
+                Grid.SetColumn(btnAffinity, 2);
+                g.Children.Add(btnAffinity);
 
                 Button btnToggle = gItem.HighPerfGpuEnabled
                     ? CreatePrimarySwissButton("GPU ALTA // ON", 26, delegate { SystemEngine.SetGameHighPerfGpu(gItem.ExePath, false); LoadDetectedGamesList(); })
                     : CreateSecondarySwissButton("ATIVAR GPU ALTA", 26, delegate { SystemEngine.SetGameHighPerfGpu(gItem.ExePath, true); LoadDetectedGamesList(); }, false);
                 btnToggle.HorizontalAlignment = HorizontalAlignment.Right;
-                Grid.SetColumn(btnToggle, 2);
+                Grid.SetColumn(btnToggle, 3);
                 g.Children.Add(btnToggle);
 
                 rowB.Child = g;
                 panelDetectedGames.Children.Add(rowB);
             }
+        }
+
+        private void ShowGameAffinityDialog(DetectedGameItem game)
+        {
+            if (game == null || string.IsNullOrEmpty(game.ExePath)) return;
+            string procName = System.IO.Path.GetFileNameWithoutExtension(game.ExePath);
+            int totalThreads = Math.Min(64, Math.Max(1, Environment.ProcessorCount));
+            long fullMask = SystemEngine.GetFullCpuAffinityMask();
+
+            long initialMask = fullMask;
+            if (appSettings != null && appSettings.GameCpuAffinities != null && appSettings.GameCpuAffinities.ContainsKey(procName))
+            {
+                long m = appSettings.GameCpuAffinities[procName] & fullMask;
+                if (m > 0) initialMask = m;
+            }
+
+            Window dlg = new Window
+            {
+                Title = "Afinidade de CPU — " + game.Name,
+                Width = 540,
+                SizeToContent = SizeToContent.Height,
+                WindowStartupLocation = WindowStartupLocation.CenterOwner,
+                Owner = this,
+                ResizeMode = ResizeMode.NoResize,
+                Background = SwissPalette.BrushPrimaryBg,
+                Foreground = SwissPalette.BrushTextPrimary,
+                FontFamily = SwissPalette.FontDisplay
+            };
+
+            Border root = new Border
+            {
+                Padding = new Thickness(20),
+                BorderBrush = SwissPalette.BrushBorderHairline,
+                BorderThickness = new Thickness(1)
+            };
+            StackPanel sp = new StackPanel();
+
+            sp.Children.Add(new TextBlock
+            {
+                Text = "AFINIDADE DE CPU POR JOGO",
+                FontFamily = SwissPalette.FontMono,
+                FontSize = 11,
+                FontWeight = FontWeights.Bold,
+                Foreground = SwissPalette.BrushAccent
+            });
+            sp.Children.Add(new TextBlock
+            {
+                Text = game.Name + "  (" + procName + ".exe)",
+                FontSize = 16,
+                FontWeight = FontWeights.Bold,
+                Foreground = SwissPalette.BrushTextPrimary,
+                Margin = new Thickness(0, 4, 0, 2)
+            });
+            sp.Children.Add(new TextBlock
+            {
+                Text = SystemEngine.GetCoreIsolationTopologyLabel(hwProfile),
+                FontFamily = SwissPalette.FontMono,
+                FontSize = 10,
+                Foreground = SwissPalette.BrushTextMuted,
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(0, 0, 0, 12)
+            });
+
+            // Quick presets
+            StackPanel presetRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 10) };
+            bool[] coreStates = new bool[totalThreads];
+            Border[] coreChips = new Border[totalThreads];
+            TextBlock txtSummary = new TextBlock
+            {
+                FontFamily = SwissPalette.FontMono,
+                FontSize = 10.5,
+                Foreground = SwissPalette.BrushTextSecondary,
+                Margin = new Thickness(0, 8, 0, 10)
+            };
+
+            Action refreshChips = delegate {
+                long mask = 0;
+                int count = 0;
+                for (int i = 0; i < totalThreads; i++)
+                {
+                    bool on = coreStates[i];
+                    if (on)
+                    {
+                        mask |= (1L << i);
+                        count++;
+                    }
+                    Border chip = coreChips[i];
+                    if (chip != null)
+                    {
+                        chip.Background = on ? SwissPalette.BrushAccent : SwissPalette.BrushSurface;
+                        chip.BorderBrush = on ? SwissPalette.BrushAccent : SwissPalette.BrushBorderHairline;
+                        TextBlock lbl = (TextBlock)chip.Child;
+                        lbl.Foreground = on ? SwissPalette.BrushPrimaryBg : SwissPalette.BrushTextSecondary;
+                        lbl.FontWeight = on ? FontWeights.Bold : FontWeights.Medium;
+                    }
+                }
+                txtSummary.Text = count == 0
+                    ? "Selecione pelo menos 1 núcleo lógico."
+                    : string.Format("Selecionado: {0}/{1} threads • {2}", count, totalThreads, SystemEngine.FormatCpuAffinityMask(mask));
+            };
+
+            Action<long> applyMaskToChips = delegate(long m) {
+                for (int i = 0; i < totalThreads; i++)
+                    coreStates[i] = (m & (1L << i)) != 0;
+                refreshChips();
+            };
+
+            Button btnPreAll = CreateSecondarySwissButton("TODOS", 26, delegate { applyMaskToChips(fullMask); }, false);
+            btnPreAll.Margin = new Thickness(0, 0, 6, 0);
+            presetRow.Children.Add(btnPreAll);
+
+            SystemEngine.CpuTopologyInfo topo = SystemEngine.DetectCpuTopology(hwProfile);
+            if (topo.Supported && topo.GameMask != 0)
+            {
+                Button btnPreGame = CreateSecondarySwissButton("P-CORES / JOGO", 26, delegate { applyMaskToChips(topo.GameMask); }, false);
+                btnPreGame.Margin = new Thickness(0, 0, 6, 0);
+                presetRow.Children.Add(btnPreGame);
+            }
+
+            Button btnPreEven = CreateSecondarySwissButton("NÚCLEOS PARES (SEM SMT)", 26, delegate {
+                long evenMask = 0;
+                for (int i = 0; i < totalThreads; i += 2) evenMask |= (1L << i);
+                applyMaskToChips(evenMask);
+            }, false);
+            btnPreEven.Margin = new Thickness(0, 0, 6, 0);
+            presetRow.Children.Add(btnPreEven);
+
+            Button btnPreHalf = CreateSecondarySwissButton("1ª METADE", 26, delegate {
+                long halfMask = 0;
+                int half = Math.Max(1, totalThreads / 2);
+                for (int i = 0; i < half; i++) halfMask |= (1L << i);
+                applyMaskToChips(halfMask);
+            }, false);
+            presetRow.Children.Add(btnPreHalf);
+
+            sp.Children.Add(presetRow);
+
+            // CPU chips grid
+            Border chipsCard = CreateModernCard(false);
+            chipsCard.Padding = new Thickness(12);
+            WrapPanel wrap = new WrapPanel();
+            for (int i = 0; i < totalThreads; i++)
+            {
+                int idx = i;
+                coreStates[idx] = (initialMask & (1L << idx)) != 0;
+                Border chip = new Border
+                {
+                    Width = 66,
+                    Height = 30,
+                    Margin = new Thickness(3),
+                    CornerRadius = new CornerRadius(2),
+                    BorderThickness = new Thickness(1),
+                    Cursor = Cursors.Hand
+                };
+                chip.Child = new TextBlock
+                {
+                    Text = "CPU " + idx,
+                    FontFamily = SwissPalette.FontMono,
+                    FontSize = 10.5,
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    VerticalAlignment = VerticalAlignment.Center
+                };
+                chip.MouseLeftButtonDown += delegate(object s, MouseButtonEventArgs e) {
+                    e.Handled = true;
+                    coreStates[idx] = !coreStates[idx];
+                    refreshChips();
+                };
+                coreChips[idx] = chip;
+                wrap.Children.Add(chip);
+            }
+            chipsCard.Child = wrap;
+            sp.Children.Add(chipsCard);
+            sp.Children.Add(txtSummary);
+            refreshChips();
+
+            CheckBox chkSaveStartup = CreateSettingsToggle(
+                "M18.36 6.64a9 9 0 1 1-12.73 0 M12 2v10",
+                "Salvar configuração e aplicar automaticamente na inicialização",
+                appSettings == null || appSettings.ApplyGameAffinitiesOnStartup);
+            chkSaveStartup.Margin = new Thickness(0, 0, 0, 14);
+            sp.Children.Add(chkSaveStartup);
+
+            Grid btnBar = new Grid();
+            btnBar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            btnBar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            btnBar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            Button btnReset = CreateSecondarySwissButton("RESTAURAR PADRÃO", 32, delegate {
+                if (appSettings != null && appSettings.GameCpuAffinities != null)
+                {
+                    appSettings.GameCpuAffinities.Remove(procName);
+                    appSettings.Save();
+                }
+                int updated = SystemEngine.ApplyProcessCpuAffinity(procName, fullMask);
+                LoadDetectedGamesList();
+                dlg.Close();
+                string msg = updated > 0
+                    ? string.Format("{0}: afinidade restaurada para todos os núcleos ({1} processo(s) atualizado(s)).", game.Name, updated)
+                    : string.Format("{0}: afinidade restaurada para o padrão.", game.Name);
+                ShowToast("Afinidade Restaurada", msg, true);
+            }, false);
+            Grid.SetColumn(btnReset, 0);
+            btnBar.Children.Add(btnReset);
+
+            StackPanel rightBtns = new StackPanel { Orientation = Orientation.Horizontal };
+            Button btnCancel = CreateSecondarySwissButton("CANCELAR", 32, delegate { dlg.Close(); }, false);
+            btnCancel.Margin = new Thickness(0, 0, 8, 0);
+            Button btnSave = CreatePrimarySwissButton("SALVAR E APLICAR", 32, delegate {
+                long mask = 0;
+                for (int i = 0; i < totalThreads; i++)
+                {
+                    if (coreStates[i]) mask |= (1L << i);
+                }
+                if (mask == 0)
+                {
+                    ShowToast("Seleção Inválida", "Selecione pelo menos 1 núcleo lógico de CPU.", false);
+                    return;
+                }
+
+                if (appSettings != null)
+                {
+                    if (appSettings.GameCpuAffinities == null)
+                        appSettings.GameCpuAffinities = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
+
+                    if ((mask & fullMask) == fullMask)
+                        appSettings.GameCpuAffinities.Remove(procName);
+                    else
+                        appSettings.GameCpuAffinities[procName] = mask;
+
+                    appSettings.ApplyGameAffinitiesOnStartup = chkSaveStartup.IsChecked == true;
+                    if (chkSetGameAffinity != null) chkSetGameAffinity.IsChecked = appSettings.ApplyGameAffinitiesOnStartup;
+                    appSettings.Save();
+                }
+
+                int applied = SystemEngine.ApplyProcessCpuAffinity(procName, mask);
+                LoadDetectedGamesList();
+                dlg.Close();
+
+                string label = SystemEngine.FormatCpuAffinityMask(mask);
+                string extra = applied > 0 ? string.Format(" • Aplicado agora em {0} processo(s)", applied) : " • Será aplicado ao iniciar o jogo";
+                ShowToast("Afinidade Salva", game.Name + ": " + label + extra + ".", true);
+            });
+            rightBtns.Children.Add(btnCancel);
+            rightBtns.Children.Add(btnSave);
+            Grid.SetColumn(rightBtns, 2);
+            btnBar.Children.Add(rightBtns);
+
+            sp.Children.Add(btnBar);
+            root.Child = sp;
+            dlg.Content = root;
+            dlg.ShowDialog();
         }
 
         // =========================================================================
@@ -3013,6 +3318,7 @@ namespace GameBoosterPro
             chkSetTray = CreateSettingsToggle("M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2z M9 15h6", "Minimizar para a bandeja do sistema (System Tray) ao fechar", appSettings.MinimizeToTray);
             chkSetAutoGame = CreateSettingsToggle("M6 12h4 M8 10v4 M15 13h.01 M18 11h.01 M2 12a10 10 0 0 0 20 0c0-4.42-3-8-8-8H10c-5 0-8 3.58-8 8z", "Auto-Boost automático ao detectar jogos (CS2, Valorant, Fortnite...)", appSettings.AutoBoostOnGameLaunch);
             chkSetCoreIso = CreateSettingsToggle("M4 4h16v16H4z M9 9h6v6H9z M9 1v3 M15 1v3 M9 20v3 M15 20v3", "Isolamento automático de núcleos (Jogo nos P-Cores • Fundo nos E-Cores)", appSettings.AutoIsolateGameCores);
+            chkSetGameAffinity = CreateSettingsToggle("M4 4h16v16H4z M9 9h6v6H9z M2 12h2 M20 12h2 M12 2v2 M12 20v2", "Aplicar afinidade de CPU personalizada por jogo na inicialização", appSettings.ApplyGameAffinitiesOnStartup);
             chkSetWatchdog = CreateSettingsToggle("M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z M12 8v4 M12 16h.01", "Stutter Watchdog — detectar processos ladrões de 1% Low durante partidas", appSettings.EnableStutterWatchdog);
             chkSetCs2Prio = CreateSettingsToggle("M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8z", "Elevar prioridade do Counter-Strike 2 (Acima do Normal)", appSettings.AutoBoostCs2Priority);
             chkSetPowerPlan = CreateSettingsToggle("M13 2L3 14h9l-1 8 10-12h-9l1-8z", "Ativar melhor plano de energia de Alto Desempenho durante o Boost", appSettings.ForceHighPerfPowerPlan);
@@ -3024,6 +3330,7 @@ namespace GameBoosterPro
             content.Children.Add(chkSetTray);
             content.Children.Add(chkSetAutoGame);
             content.Children.Add(chkSetCoreIso);
+            content.Children.Add(chkSetGameAffinity);
             content.Children.Add(chkSetWatchdog);
             content.Children.Add(chkSetCs2Prio);
             content.Children.Add(chkSetPowerPlan);
@@ -3069,6 +3376,7 @@ namespace GameBoosterPro
                 appSettings.MinimizeToTray = chkSetTray.IsChecked == true;
                 appSettings.AutoBoostOnGameLaunch = chkSetAutoGame.IsChecked == true;
                 appSettings.AutoIsolateGameCores = chkSetCoreIso.IsChecked == true;
+                appSettings.ApplyGameAffinitiesOnStartup = chkSetGameAffinity.IsChecked == true;
                 appSettings.EnableStutterWatchdog = chkSetWatchdog.IsChecked == true;
                 appSettings.AutoBoostCs2Priority = chkSetCs2Prio.IsChecked == true;
                 appSettings.ForceHighPerfPowerPlan = chkSetPowerPlan.IsChecked == true;

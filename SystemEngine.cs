@@ -110,9 +110,11 @@ namespace GameBoosterPro
         public bool MinimizeToTray = true;
         public bool AutoBoostOnGameLaunch = true;
         public bool AutoIsolateGameCores = true;
+        public bool ApplyGameAffinitiesOnStartup = true;
         public bool EnableStutterWatchdog = true;
         public int ThermalAlertThresholdC = 85; // 0 = disabled
         public List<string> CustomKillOnBoost = new List<string>();
+        public Dictionary<string, long> GameCpuAffinities = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
 
         private static string ConfigPath
         {
@@ -152,7 +154,21 @@ namespace GameBoosterPro
                         else if (k == "MinimizeToTray") s.MinimizeToTray = bv;
                         else if (k == "AutoBoostOnGameLaunch") s.AutoBoostOnGameLaunch = bv;
                         else if (k == "AutoIsolateGameCores") s.AutoIsolateGameCores = bv;
+                        else if (k == "ApplyGameAffinitiesOnStartup") s.ApplyGameAffinitiesOnStartup = bv;
                         else if (k == "EnableStutterWatchdog") s.EnableStutterWatchdog = bv;
+                        else if (k == "GameCpuAffinities" && !string.IsNullOrEmpty(v))
+                        {
+                            foreach (string entry in v.Split(new char[] { ';' }, StringSplitOptions.RemoveEmptyEntries))
+                            {
+                                int sep = entry.LastIndexOf(':');
+                                if (sep <= 0) continue;
+                                string pName = entry.Substring(0, sep).Trim();
+                                string mStr = entry.Substring(sep + 1).Trim();
+                                long maskVal;
+                                if (!string.IsNullOrEmpty(pName) && long.TryParse(mStr, out maskVal) && maskVal > 0)
+                                    s.GameCpuAffinities[pName] = maskVal;
+                            }
+                        }
                         else if (k == "CustomKillOnBoost" && !string.IsNullOrEmpty(v))
                         {
                             foreach (string item in v.Split(new char[] { ',' }, StringSplitOptions.RemoveEmptyEntries))
@@ -190,10 +206,22 @@ namespace GameBoosterPro
                 sb.AppendLine("MinimizeToTray=" + (MinimizeToTray ? "1" : "0"));
                 sb.AppendLine("AutoBoostOnGameLaunch=" + (AutoBoostOnGameLaunch ? "1" : "0"));
                 sb.AppendLine("AutoIsolateGameCores=" + (AutoIsolateGameCores ? "1" : "0"));
+                sb.AppendLine("ApplyGameAffinitiesOnStartup=" + (ApplyGameAffinitiesOnStartup ? "1" : "0"));
                 sb.AppendLine("EnableStutterWatchdog=" + (EnableStutterWatchdog ? "1" : "0"));
                 sb.AppendLine("ThermalAlertThresholdC=" + ThermalAlertThresholdC);
                 if (CustomKillOnBoost != null && CustomKillOnBoost.Count > 0)
                     sb.AppendLine("CustomKillOnBoost=" + string.Join(",", CustomKillOnBoost.ToArray()));
+                if (GameCpuAffinities != null && GameCpuAffinities.Count > 0)
+                {
+                    List<string> pairs = new List<string>();
+                    foreach (KeyValuePair<string, long> kv in GameCpuAffinities)
+                    {
+                        if (!string.IsNullOrEmpty(kv.Key) && kv.Value > 0)
+                            pairs.Add(kv.Key + ":" + kv.Value.ToString());
+                    }
+                    if (pairs.Count > 0)
+                        sb.AppendLine("GameCpuAffinities=" + string.Join(";", pairs.ToArray()));
+                }
                 File.WriteAllText(ConfigPath, sb.ToString(), Encoding.UTF8);
 
                 // Apply startup registry
@@ -743,22 +771,32 @@ namespace GameBoosterPro
             }
             catch { }
 
-            // 3. Real-time GPU 3D Utilization % (Windows 10/11 WDDM GPU Performance Counters)
+            // 3. Real-time GPU Utilization % (Windows 10/11 WDDM GPU Performance Counters - all engine types)
             try
             {
-                double gpuSum = 0;
+                Dictionary<string, double> engineTotals = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
                 using (ManagementObjectSearcher s = new ManagementObjectSearcher("SELECT Name, UtilizationPercentage FROM Win32_PerfFormattedData_GPUPerformanceCounters_GPUEngine"))
                 {
                     foreach (ManagementObject obj in s.Get())
                     {
                         string name = Convert.ToString(obj["Name"]);
-                        if (name != null && name.IndexOf("engtype_3D", StringComparison.OrdinalIgnoreCase) >= 0)
-                        {
-                            try { gpuSum += Convert.ToDouble(obj["UtilizationPercentage"]); } catch { }
-                        }
+                        if (string.IsNullOrEmpty(name)) continue;
+                        int engIdx = name.IndexOf("engtype_", StringComparison.OrdinalIgnoreCase);
+                        if (engIdx < 0) continue;
+                        string engType = name.Substring(engIdx + 8);
+                        double u = 0;
+                        try { u = Convert.ToDouble(obj["UtilizationPercentage"]); } catch { }
+                        if (u <= 0) continue;
+                        if (engineTotals.ContainsKey(engType)) engineTotals[engType] += u;
+                        else engineTotals[engType] = u;
                     }
                 }
-                sample.GpuPercent = Math.Min(100, Math.Max(0, (int)Math.Round(gpuSum)));
+                double maxEngine = 0;
+                foreach (double v in engineTotals.Values)
+                {
+                    if (v > maxEngine) maxEngine = v;
+                }
+                sample.GpuPercent = Math.Min(100, Math.Max(0, (int)Math.Round(maxEngine)));
             }
             catch { }
 
@@ -777,8 +815,18 @@ namespace GameBoosterPro
             }
             catch { }
 
-            // 5. Real-time Hardware Temperatures (CPU, GPU, Disk, System)
+            // 5. Real-time Hardware Temperatures (CPU, GPU, Disk, System) + AMD ADL GPU fallback
             SampleHardwareTemperatures(sample);
+            if (sample.GpuPercent <= 0 || sample.GpuTempC <= 0)
+            {
+                int adlPct = 0;
+                double adlTemp = 0;
+                if (TrySampleAmdAdlTelemetry(out adlPct, out adlTemp))
+                {
+                    if (sample.GpuPercent <= 0 && adlPct >= 0) sample.GpuPercent = Math.Min(100, adlPct);
+                    if (sample.GpuTempC <= 0 && adlTemp > 5 && adlTemp < 125) sample.GpuTempC = adlTemp;
+                }
+            }
 
             // 6. Lightweight Live Ping (ms) for Mini HUD
             try
@@ -796,6 +844,143 @@ namespace GameBoosterPro
         }
 
         private static bool? hasNvidiaSmi = null;
+        private static bool? hasAmdAdl = null;
+
+        [UnmanagedFunctionPointer(CallingConvention.StdCall)]
+        private delegate IntPtr AdlMallocCallback(int size);
+
+        [DllImport("atiadlxx.dll", CallingConvention = CallingConvention.Cdecl)]
+        private static extern int ADL2_Main_Control_Create(AdlMallocCallback callback, int enumConnectedAdapters, out IntPtr context);
+
+        [DllImport("atiadlxx.dll", CallingConvention = CallingConvention.Cdecl)]
+        private static extern int ADL2_Main_Control_Destroy(IntPtr context);
+
+        [DllImport("atiadlxx.dll", CallingConvention = CallingConvention.Cdecl)]
+        private static extern int ADL2_Adapter_NumberOfAdapters_Get(IntPtr context, ref int numAdapters);
+
+        [DllImport("atiadlxx.dll", CallingConvention = CallingConvention.Cdecl)]
+        private static extern int ADL2_New_QueryPMLogData_Get(IntPtr context, int iAdapterIndex, ref AdlPmLogDataOutput lpPMLogDataOutput);
+
+        [DllImport("atiadlxx.dll", CallingConvention = CallingConvention.Cdecl)]
+        private static extern int ADL2_Overdrive5_Temperature_Get(IntPtr context, int iAdapterIndex, int iThermalControllerIndex, ref AdlTemperature lpTemperature);
+
+        [DllImport("atiadlxx.dll", CallingConvention = CallingConvention.Cdecl)]
+        private static extern int ADL2_Overdrive5_CurrentActivity_Get(IntPtr context, int iAdapterIndex, ref AdlPmActivity lpActivity);
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct AdlSingleSensorData
+        {
+            public int supported;
+            public int value;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct AdlPmLogDataOutput
+        {
+            public int size;
+            [MarshalAs(UnmanagedType.ByValArray, SizeConst = 256)]
+            public AdlSingleSensorData[] sensors;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct AdlTemperature
+        {
+            public int iSize;
+            public int iTemperature;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct AdlPmActivity
+        {
+            public int iSize;
+            public int iEngineClock;
+            public int iMemoryClock;
+            public int iVddc;
+            public int iActivityPercent;
+            public int iCurrentPerformanceLevel;
+            public int iCurrentBusSpeed;
+            public int iCurrentBusLanes;
+            public int iMaximumBusLanes;
+            public int iReserved;
+        }
+
+        private static IntPtr AdlAlloc(int size)
+        {
+            return Marshal.AllocCoTaskMem(size);
+        }
+
+        private static bool TrySampleAmdAdlTelemetry(out int gpuPercent, out double gpuTempC)
+        {
+            gpuPercent = -1;
+            gpuTempC = 0;
+            if (hasAmdAdl == false) return false;
+
+            IntPtr ctx = IntPtr.Zero;
+            try
+            {
+                AdlMallocCallback cb = new AdlMallocCallback(AdlAlloc);
+                int rc = ADL2_Main_Control_Create(cb, 1, out ctx);
+                if (rc != 0 || ctx == IntPtr.Zero)
+                {
+                    hasAmdAdl = false;
+                    return false;
+                }
+                hasAmdAdl = true;
+
+                int n = 0;
+                ADL2_Adapter_NumberOfAdapters_Get(ctx, ref n);
+                for (int i = 0; i < n; i++)
+                {
+                    AdlPmLogDataOutput pm = new AdlPmLogDataOutput();
+                    pm.size = Marshal.SizeOf(typeof(AdlPmLogDataOutput));
+                    pm.sensors = new AdlSingleSensorData[256];
+                    if (ADL2_New_QueryPMLogData_Get(ctx, i, ref pm) == 0 && pm.sensors != null)
+                    {
+                        // Index 4 = Edge temp (tenths of C on RDNA, or C on some drivers), Index 8 = GFX activity %
+                        if (pm.sensors[4].supported != 0 && pm.sensors[4].value > 0)
+                        {
+                            double t = pm.sensors[4].value;
+                            if (t > 150) t = t / 10.0;
+                            if (t > 5 && t < 125) gpuTempC = t;
+                        }
+                        if (pm.sensors[8].supported != 0 && pm.sensors[8].value >= 0)
+                        {
+                            gpuPercent = Math.Min(100, pm.sensors[8].value);
+                        }
+                        if (gpuTempC > 0 || gpuPercent >= 0) return true;
+                    }
+
+                    // Fallback for older GCN/Polaris GPUs
+                    AdlTemperature ot = new AdlTemperature();
+                    ot.iSize = Marshal.SizeOf(typeof(AdlTemperature));
+                    if (ADL2_Overdrive5_Temperature_Get(ctx, i, 0, ref ot) == 0 && ot.iTemperature > 0)
+                    {
+                        double t = ot.iTemperature / 1000.0;
+                        if (t > 5 && t < 125) gpuTempC = t;
+                    }
+                    AdlPmActivity oa = new AdlPmActivity();
+                    oa.iSize = Marshal.SizeOf(typeof(AdlPmActivity));
+                    if (ADL2_Overdrive5_CurrentActivity_Get(ctx, i, ref oa) == 0 && oa.iActivityPercent >= 0)
+                    {
+                        gpuPercent = Math.Min(100, oa.iActivityPercent);
+                    }
+                    if (gpuTempC > 0 || gpuPercent >= 0) return true;
+                }
+            }
+            catch (DllNotFoundException)
+            {
+                hasAmdAdl = false;
+            }
+            catch { }
+            finally
+            {
+                if (ctx != IntPtr.Zero)
+                {
+                    try { ADL2_Main_Control_Destroy(ctx); } catch { }
+                }
+            }
+            return false;
+        }
 
         private static void SampleHardwareTemperatures(LiveTelemetrySample sample)
         {
@@ -835,6 +1020,12 @@ namespace GameBoosterPro
                 try
                 {
                     string outStr = RunCommandOutput("nvidia-smi", "--query-gpu=temperature.gpu --format=csv,noheader,nounits", 800).Trim();
+                    if (string.IsNullOrEmpty(outStr))
+                    {
+                        string nvsmiPath = @"C:\Program Files\NVIDIA Corporation\NVSMI\nvidia-smi.exe";
+                        if (File.Exists(nvsmiPath))
+                            outStr = RunCommandOutput(nvsmiPath, "--query-gpu=temperature.gpu --format=csv,noheader,nounits", 800).Trim();
+                    }
                     if (!string.IsNullOrEmpty(outStr))
                     {
                         hasNvidiaSmi = true;
@@ -870,6 +1061,29 @@ namespace GameBoosterPro
                                     sample.CpuTempC = c;
                                 else if (sample.SystemTempC <= 0)
                                     sample.SystemTempC = c;
+                            }
+                        }
+                    }
+                }
+                catch { }
+            }
+
+            // C2. Win32_TemperatureProbe (non-admin CIMV2 fallback)
+            if (sample.CpuTempC <= 0)
+            {
+                try
+                {
+                    using (ManagementObjectSearcher s = new ManagementObjectSearcher(@"root\CIMV2", "SELECT CurrentReading FROM Win32_TemperatureProbe"))
+                    {
+                        foreach (ManagementObject obj in s.Get())
+                        {
+                            if (obj["CurrentReading"] == null) continue;
+                            double raw = Convert.ToDouble(obj["CurrentReading"]);
+                            double c = raw > 2000 ? (raw / 10.0) - 273.15 : (raw > 200 ? raw - 273.15 : raw);
+                            if (c > 10 && c < 120)
+                            {
+                                sample.CpuTempC = c;
+                                break;
                             }
                         }
                     }
@@ -1650,6 +1864,103 @@ namespace GameBoosterPro
             }
             isolatedBgPids.Clear();
             return restored;
+        }
+
+        public static long GetFullCpuAffinityMask()
+        {
+            int total = Math.Min(64, Environment.ProcessorCount);
+            long allMask = 0;
+            for (int i = 0; i < total; i++) allMask |= (1L << i);
+            return allMask;
+        }
+
+        public static string FormatCpuAffinityMask(long mask)
+        {
+            int total = Math.Min(64, Environment.ProcessorCount);
+            long full = GetFullCpuAffinityMask();
+            if (mask <= 0 || (mask & full) == full) return "Padrão (Todos)";
+
+            List<int> selected = new List<int>();
+            for (int i = 0; i < total; i++)
+            {
+                if ((mask & (1L << i)) != 0) selected.Add(i);
+            }
+            if (selected.Count == 0) return "Padrão (Todos)";
+
+            if (selected.Count <= 8)
+            {
+                List<string> ids = new List<string>();
+                foreach (int id in selected) ids.Add(id.ToString());
+                return string.Format("CPUs: {0} ({1}T)", string.Join(", ", ids.ToArray()), selected.Count);
+            }
+
+            // Format contiguous ranges compactly (e.g. 0-5, 8-11)
+            List<string> parts = new List<string>();
+            int start = selected[0];
+            int prev = selected[0];
+            for (int i = 1; i < selected.Count; i++)
+            {
+                if (selected[i] == prev + 1)
+                {
+                    prev = selected[i];
+                }
+                else
+                {
+                    parts.Add(start == prev ? start.ToString() : (start + "-" + prev));
+                    start = selected[i];
+                    prev = selected[i];
+                }
+            }
+            parts.Add(start == prev ? start.ToString() : (start + "-" + prev));
+
+            return string.Format("CPUs: {0} ({1}T)", string.Join(", ", parts.ToArray()), selected.Count);
+        }
+
+        public static string FormatCpuAffinityBadge(long mask)
+        {
+            int total = Math.Min(64, Environment.ProcessorCount);
+            long full = GetFullCpuAffinityMask();
+            if (mask <= 0 || (mask & full) == full) return "AFINIDADE CPU";
+
+            List<int> selected = new List<int>();
+            for (int i = 0; i < total; i++)
+            {
+                if ((mask & (1L << i)) != 0) selected.Add(i);
+            }
+            if (selected.Count == 0) return "AFINIDADE CPU";
+
+            if (selected.Count <= 4)
+            {
+                List<string> ids = new List<string>();
+                foreach (int id in selected) ids.Add(id.ToString());
+                return "CPU // " + string.Join(",", ids.ToArray());
+            }
+
+            return string.Format("CPU // {0}T", selected.Count);
+        }
+
+        public static int ApplyProcessCpuAffinity(string processName, long mask)
+        {
+            if (string.IsNullOrEmpty(processName)) return 0;
+            long full = GetFullCpuAffinityMask();
+            long target = (mask > 0) ? (mask & full) : full;
+            if (target == 0) target = full;
+
+            int count = 0;
+            try
+            {
+                foreach (Process p in Process.GetProcessesByName(processName))
+                {
+                    try
+                    {
+                        p.ProcessorAffinity = new IntPtr(target);
+                        count++;
+                    }
+                    catch { }
+                }
+            }
+            catch { }
+            return count;
         }
 
         // ================= STUTTER WATCHDOG (1% LOW CULPRIT DETECTOR) =================

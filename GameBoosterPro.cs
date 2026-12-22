@@ -228,6 +228,7 @@ namespace GameBoosterPro
         private bool trayTipShown = false;
         private string activeAutoBoostGame = null;
         private bool manualWatchdogActive = false;
+        private HashSet<int> appliedCustomAffinityPids = new HashSet<int>();
         private List<StutterCulpritItem> lastWatchdogResults = new List<StutterCulpritItem>();
         private DateTime lastThermalAlertUtc = DateTime.MinValue;
         private static readonly string[] WatchedGameProcesses = new string[] {
@@ -393,12 +394,15 @@ namespace GameBoosterPro
             catch { }
         }
 
-        private void RestoreFromTray()
+        public void RestoreFromTray()
         {
             Dispatcher.Invoke((Action)delegate {
                 this.Show();
                 if (this.WindowState == WindowState.Minimized) this.WindowState = WindowState.Normal;
                 this.Activate();
+                bool prevTop = this.Topmost;
+                this.Topmost = true;
+                this.Topmost = prevTop;
                 this.Focus();
             });
         }
@@ -552,6 +556,23 @@ namespace GameBoosterPro
                 {
                     CoreIsolationSummary iso = SystemEngine.ApplyCoreIsolation(detected, hwProfile);
                     if (iso.Supported) isoNote = string.Format(" • {0} apps isolados nos núcleos secundários", iso.BackgroundAppsIsolated);
+
+                    // Per-game custom affinity overrides generic topology GameMask
+                    long customMask;
+                    if (appSettings.ApplyGameAffinitiesOnStartup && appSettings.GameCpuAffinities != null &&
+                        appSettings.GameCpuAffinities.TryGetValue(detected.ProcessName, out customMask) && customMask > 0)
+                    {
+                        try
+                        {
+                            long validMask = customMask & SystemEngine.GetFullCpuAffinityMask();
+                            if (validMask > 0)
+                            {
+                                detected.ProcessorAffinity = new IntPtr(validMask);
+                                appliedCustomAffinityPids.Add(detected.Id);
+                            }
+                        }
+                        catch { }
+                    }
                 }
 
                 if (appSettings.EnableStutterWatchdog)
@@ -588,6 +609,42 @@ namespace GameBoosterPro
             {
                 lastWatchdogResults = SystemEngine.SampleStutterWatchdog(allProcs, activeAutoBoostGame);
                 RefreshStutterWatchdogUI();
+            }
+        }
+
+        private void CheckCustomGameAffinities(Process[] allProcs)
+        {
+            if (appSettings == null || !appSettings.ApplyGameAffinitiesOnStartup) return;
+            if (appSettings.GameCpuAffinities == null || appSettings.GameCpuAffinities.Count == 0) return;
+
+            long fullMask = SystemEngine.GetFullCpuAffinityMask();
+            HashSet<int> alivePids = appliedCustomAffinityPids.Count > 64 ? new HashSet<int>() : null;
+
+            foreach (Process p in allProcs)
+            {
+                try
+                {
+                    int pid = p.Id;
+                    if (alivePids != null) alivePids.Add(pid);
+                    if (appliedCustomAffinityPids.Contains(pid)) continue;
+
+                    long customMask;
+                    if (appSettings.GameCpuAffinities.TryGetValue(p.ProcessName, out customMask) && customMask > 0)
+                    {
+                        long validMask = customMask & fullMask;
+                        if (validMask > 0)
+                        {
+                            p.ProcessorAffinity = new IntPtr(validMask);
+                            appliedCustomAffinityPids.Add(pid);
+                        }
+                    }
+                }
+                catch { }
+            }
+
+            if (alivePids != null)
+            {
+                appliedCustomAffinityPids.RemoveWhere(delegate(int pid) { return !alivePids.Contains(pid); });
             }
         }
 
@@ -2047,6 +2104,7 @@ namespace GameBoosterPro
                 if (hudWindow != null && hudWindow.Visibility == Visibility.Visible)
                     hudWindow.UpdateTelemetry(cpuPercent, ramPercent, ramUsedGb, gpuPercent, liveTelemetry);
                 CheckAutoBoostGames(allProcs);
+                CheckCustomGameAffinities(allProcs);
                 CheckThermalAlerts(liveTelemetry);
 
                 // Sample GPU / Disk I/O / Network asynchronously without blocking the UI thread
@@ -2286,9 +2344,50 @@ namespace GameBoosterPro
         [STAThread]
         public static void Main()
         {
-            Application app = new Application();
-            MainWindow win = new MainWindow();
-            app.Run(win);
+            bool createdNew;
+            using (Mutex instanceMutex = new Mutex(true, @"Local\Framex_SingleInstance_Mutex", out createdNew))
+            {
+                if (!createdNew)
+                {
+                    try
+                    {
+                        using (EventWaitHandle activateEv = EventWaitHandle.OpenExisting(@"Local\Framex_Activate_Event"))
+                        {
+                            activateEv.Set();
+                        }
+                    }
+                    catch { }
+                    return;
+                }
+
+                using (EventWaitHandle activateEvent = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\Framex_Activate_Event"))
+                {
+                    Application app = new Application();
+                    MainWindow win = new MainWindow();
+
+                    bool shuttingDown = false;
+                    Thread listener = new Thread(delegate() {
+                        while (!shuttingDown)
+                        {
+                            try
+                            {
+                                if (activateEvent.WaitOne())
+                                {
+                                    if (shuttingDown) break;
+                                    win.RestoreFromTray();
+                                }
+                            }
+                            catch { break; }
+                        }
+                    });
+                    listener.IsBackground = true;
+                    listener.Start();
+
+                    app.Run(win);
+                    shuttingDown = true;
+                    try { activateEvent.Set(); } catch { }
+                }
+            }
         }
     }
 
@@ -2354,10 +2453,16 @@ namespace GameBoosterPro
 
             // CPU segment
             row.Children.Add(CreateHudSegment("M4 4h16v16H4z M9 9h6v6H9z", "CPU", out txtCpu, "0%", out txtCpuTemp));
+            txtCpuTemp.Text = "• --°C";
+            txtCpuTemp.Foreground = SwissPalette.BrushTextMuted;
+            txtCpuTemp.Visibility = Visibility.Visible;
             row.Children.Add(CreateHudDivider());
 
             // GPU segment
             row.Children.Add(CreateHudSegment("M2 3h20v14H2z M8 21h8 M12 17v4", "GPU", out txtGpu, "0%", out txtGpuTemp));
+            txtGpuTemp.Text = "• --°C";
+            txtGpuTemp.Foreground = SwissPalette.BrushTextMuted;
+            txtGpuTemp.Visibility = Visibility.Visible;
             row.Children.Add(CreateHudDivider());
 
             // RAM segment
@@ -2521,9 +2626,16 @@ namespace GameBoosterPro
 
         private static void ApplyMiniTemp(TextBlock tb, double tempC)
         {
-            if (tempC <= 0) { tb.Visibility = Visibility.Collapsed; return; }
             tb.Visibility = Visibility.Visible;
-            tb.Text = string.Format("{0:F0}°", tempC);
+            if (tempC <= 0)
+            {
+                tb.Text = "• --°C";
+                tb.Foreground = SwissPalette.BrushTextMuted;
+                tb.ToolTip = "Sensor de temperatura indisponível sem driver/bridge (ex: LibreHardwareMonitor ou OpenHardwareMonitor).";
+                return;
+            }
+            tb.ToolTip = null;
+            tb.Text = string.Format("• {0:F0}°C", tempC);
             tb.Foreground = tempC >= 83
                 ? new SolidColorBrush(Color.FromRgb(239, 68, 68))
                 : (tempC >= 70 ? new SolidColorBrush(Color.FromRgb(245, 158, 11)) : SwissPalette.BrushAccent);

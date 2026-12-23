@@ -936,16 +936,16 @@ namespace GameBoosterPro
                     pm.sensors = new AdlSingleSensorData[256];
                     if (ADL2_New_QueryPMLogData_Get(ctx, i, ref pm) == 0 && pm.sensors != null)
                     {
-                        // Index 4 = Edge temp (tenths of C on RDNA, or C on some drivers), Index 8 = GFX activity %
-                        if (pm.sensors[4].supported != 0 && pm.sensors[4].value > 0)
+                        // Index 8 = ADL_PMLOG_TEMPERATURE_EDGE (C), Index 19 = ADL_PMLOG_GFX_ACTIVITY (%)
+                        if (pm.sensors[8].supported != 0 && pm.sensors[8].value > 0)
                         {
-                            double t = pm.sensors[4].value;
+                            double t = pm.sensors[8].value;
                             if (t > 150) t = t / 10.0;
                             if (t > 5 && t < 125) gpuTempC = t;
                         }
-                        if (pm.sensors[8].supported != 0 && pm.sensors[8].value >= 0)
+                        if (pm.sensors[19].supported != 0 && pm.sensors[19].value >= 0)
                         {
-                            gpuPercent = Math.Min(100, pm.sensors[8].value);
+                            gpuPercent = Math.Min(100, pm.sensors[19].value);
                         }
                         if (gpuTempC > 0 || gpuPercent >= 0) return true;
                     }
